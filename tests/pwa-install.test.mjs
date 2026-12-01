@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import sharp from "sharp";
+import { completeVipActivation, getCommercialDestination, getLaunchPhase, getVipWindow } from "../lib/splash-launcher.ts";
 import {
   detectInstallPlatform,
   getInstallUrl,
@@ -12,12 +14,169 @@ import {
 const installPageSource = readFileSync("app/instalar/page.tsx", "utf8");
 const installComponentSource = readFileSync("components/pwa-install-page.tsx", "utf8");
 const homeSource = readFileSync("app/page.tsx", "utf8");
+const layoutSource = readFileSync("app/layout.tsx", "utf8");
+const adminFormSource = readFileSync("components/admin-settings-form.tsx", "utf8");
 const splashSource = readFileSync("components/native-splash.tsx", "utf8");
 const splashStyles = readFileSync("components/native-splash.module.css", "utf8");
 const manifestSource = readFileSync("app/manifest.ts", "utf8");
 const serviceWorkerSource = readFileSync("public/sw.js", "utf8");
 const notificationBannerSource = readFileSync("components/notification-vip-banner.tsx", "utf8");
-const oneSignalInitializer = readFileSync("components/onesignal-initializer.tsx", "utf8");
+const oneSignalInitializerSource = readFileSync("components/onesignal-initializer.tsx", "utf8");
+
+function launchPhase(overrides = {}) {
+  return getLaunchPhase({
+    online: true,
+    settings: "ready",
+    hasDestination: true,
+    notificationsEnabled: true,
+    vip: "idle",
+    availability: "eligible",
+    sdkExpired: false,
+    ...overrides,
+  });
+}
+
+test("the launcher opens immediately for a user without a VIP decision to make", () => {
+  assert.equal(launchPhase({ notificationsEnabled: false, availability: "pending" }), "open");
+  assert.equal(launchPhase({ availability: "bypass" }), "open");
+  assert.equal(launchPhase({ vip: "done" }), "open");
+  assert.equal(launchPhase({ settings: "loading" }), "loading");
+  assert.equal(launchPhase({ settings: "failed" }), "settings-error");
+  assert.equal(launchPhase({ hasDestination: false }), "destination-error");
+  assert.equal(launchPhase({ online: false, vip: "sync" }), "offline");
+});
+
+test("SDK readiness gets its own budget and the offer has a bounded visible window", () => {
+  assert.equal(launchPhase({ availability: "pending" }), "sdk");
+  assert.equal(launchPhase({ availability: "eligible" }), "offer");
+  assert.equal(launchPhase({ availability: "pending", sdkExpired: true }), "open");
+  assert.equal(launchPhase({ availability: "eligible", sdkExpired: true }), "open");
+  assert.equal(getVipWindow(0), 4000);
+  assert.equal(getVipWindow(8000), 8000);
+  assert.equal(getVipWindow(Infinity), 4000);
+  assert.equal(getVipWindow(60000), 20000);
+});
+
+test("a user-initiated VIP attempt owns the decision until the permission and sync finish", () => {
+  for (const stage of ["permission", "sync"]) {
+    assert.equal(launchPhase({ availability: "bypass", sdkExpired: true, vip: stage }), stage);
+  }
+  assert.equal(launchPhase({ vip: "failed" }), "vip-error");
+  assert.equal(launchPhase({ vip: "done" }), "open");
+});
+
+test("the commercial destination requires an external HTTPS origin without credentials", () => {
+  const origin = "https://pwa.app-bigpix.com";
+  for (const url of ["#", "/instalar", "javascript:alert(1)", "http://app-bigpix.com", "https://x:y@app-bigpix.com", origin + "/other"]) {
+    assert.equal(getCommercialDestination(url, origin), undefined);
+  }
+  assert.equal(getCommercialDestination(" https://app-bigpix.com ", origin), "https://app-bigpix.com/");
+});
+
+function deferred() {
+  let finish;
+  const promise = new Promise(resolve => { finish = resolve; });
+  return { promise, finish: value => finish(value) };
+}
+
+function fakeVip() {
+  const permission = deferred(), send = deferred();
+  const changes = new Set();
+  const synced = [];
+  const stage = [];
+  let id = null;
+  return {
+    permission, send, stage, synced, changes,
+    change(value) {
+      id = value;
+      for (const notify of changes) notify();
+    },
+    adapter: {
+      requestPermission: () => permission.promise,
+      activeSubscription: () => id,
+      subscribe: notify => { changes.add(notify); return () => changes.delete(notify); },
+      synchronize: id => { synced.push(id); return send.promise; },
+    },
+    onSync: () => stage.push("sync"),
+  };
+}
+
+const advance = () => new Promise(resolve => setImmediate(resolve));
+
+test("an early SDK event does not finish a prompt or count as backend confirmation", async () => {
+  const f = fakeVip(), abort = new AbortController();
+  const result = completeVipActivation(f.adapter, abort.signal, f.onSync);
+  f.change("active");
+  await advance();
+  assert.deepEqual(f.stage, []);
+  assert.deepEqual(f.synced, []);
+  f.permission.finish(true);
+  await advance();
+  assert.deepEqual(f.stage, ["sync"]);
+  assert.deepEqual(f.synced, ["active"]);
+  f.change("active");
+  f.send.finish(true);
+  assert.equal(await result, "confirmed");
+  assert.deepEqual(f.synced, ["active"]);
+  assert.equal(f.changes.size, 0);
+});
+
+test("out-of-order, negative and aborted synchronization do not confirm the attempt", async () => {
+  for (const mode of ["other-id", "failure", "abort"]) {
+    const f = fakeVip(), abort = new AbortController();
+    const result = completeVipActivation(f.adapter, abort.signal, f.onSync);
+    f.permission.finish(true);
+    await advance();
+    assert.deepEqual(f.synced, []);
+    f.change("initial");
+    await advance();
+    if (mode === "other-id") f.change("different");
+    if (mode === "abort") abort.abort();
+    f.send.finish(mode !== "failure");
+    assert.equal(await result, mode === "abort" ? "cancelled" : "failed");
+    assert.equal(f.changes.size, 0);
+  }
+});
+
+test("permission cancellation or timeout cannot trigger a late confirmation", async () => {
+  for (const mode of ["dismissed", "permission-timeout", "sync-timeout"]) {
+    const f = fakeVip(), abort = new AbortController();
+    const result = completeVipActivation(f.adapter, abort.signal, f.onSync, { permission: 20, synchronization: 20 });
+    if (mode === "dismissed") f.permission.finish(false);
+    if (mode === "sync-timeout") f.permission.finish(true);
+    assert.equal(await result, mode === "dismissed" ? "cancelled" : "failed");
+    f.permission.finish(true);
+    f.change("late");
+    await advance();
+    assert.deepEqual(f.synced, []);
+    assert.equal(f.changes.size, 0);
+  }
+});
+
+test("the offline launcher revalidates the destination after reconnection", () => {
+  assert.match(homeSource, /window\.addEventListener\("online", update\)/);
+  assert.match(homeSource, /window\.addEventListener\("offline", update\)/);
+  assert.match(homeSource, /loaded\?\.key === requestKey/);
+  assert.match(homeSource, /if \(hasRedirected\.current \|\| !online \|\| !navigator\.onLine \|\| getConnection\(\)\.epoch !== epoch\) return;[\s\S]*fetch\("\/api\/settings"[\s\S]*\}, \[epoch, online, requestKey\]\)/);
+  assert.match(homeSource, /!navigator\.onLine \|\| getConnection\(\)\.epoch !== epoch \|\| hasRedirected\.current/);
+});
+
+test("the splash uses the original transparent logo and its exact offline cache URL", async () => {
+  const logo = await sharp("public/pwa/bigpix-splash-logo.png").metadata();
+  assert.deepEqual([logo.format, logo.width, logo.height, logo.hasAlpha], ["png", 800, 800, true]);
+  assert.ok(readFileSync("public/pwa/bigpix-splash-logo.png").length <= 500 * 1024);
+  assert.match(splashSource, /if \(offline \|\| !configured/);
+  assert.match(splashSource, /overrideSrc=\{source === splashLogoUrl \|\| isContingency \|\| isBundledMark \? source : undefined\}/);
+  assert.match(serviceWorkerSource, /const SPLASH_LOGO_URL = "\/pwa\/bigpix-splash-logo\.png"/);
+});
+
+test("a failed premium logo falls back to the exact icon URL and the bundled mark", () => {
+  assert.ok(splashSource.includes("const fallbackIconUrl = \"/icons/bigpix-icon-512.png\""));
+  assert.match(splashSource, /const isContingency = source === fallbackIconUrl/);
+  assert.match(splashSource, /const nextSource = isContingency \? bundledSplashMark :\s+source === splashLogoUrl \? fallbackIconUrl : splashLogoUrl/);
+  assert.match(splashSource, /onError=\{isBundledMark \? undefined/);
+  assert.match(splashSource, /setSource\(\(current\) => current === source \? nextSource : current\)/);
+});
 
 test("Safari instructions use the four approved steps and the direct Share alternative", () => {
   const steps = installComponentSource.match(/ios: \{[\s\S]*?steps: \[([\s\S]*?)\n\s*\],/)?.[1] ?? "";
@@ -79,29 +238,45 @@ test("brand button text keeps readable contrast for light and dark colors", () =
 
 test("the dedicated install route is isolated from the public launcher redirect", () => {
   assert.match(installPageSource, /PwaInstallPage/);
-  assert.doesNotMatch(installPageSource, /NEXT_PUBLIC_PLATFORM_URL|window\.location|redirectToPlatform/);
-  assert.match(homeSource, /window\.location\.assign\(url\)/);
-  assert.match(homeSource, /setTimeout\(\(\) => redirectToPlatform\(url\), loaded\.redirectDelayMs\)/);
+  assert.doesNotMatch(installPageSource, /NEXT_PUBLIC_PLATFORM_URL|window\.location|redirectToPlatform|activateVip/);
+  assert.equal((homeSource.match(/window\.location\.assign\(/g) ?? []).length, 1);
+  assert.match(homeSource, /hasRedirected\.current = true;\s+try \{\s+window\.location\.assign\(url\)/);
+  assert.match(homeSource, /setTimeout\(openDestination, phase === "open" \? 0 : splashTiming\.failureNotice\)/);
+  assert.doesNotMatch(homeSource, /animationend|onAnimationEnd|transitionend/);
 });
 
-test("the launcher always renders the native splash and leaves legacy HTML inert", () => {
+test("the launcher renders native splash and leaves historical HTML inert", () => {
   assert.match(homeSource, /<NativeSplash\b/);
   assert.doesNotMatch(homeSource + splashSource, /splashHtmlUrl|<iframe|srcDoc|dangerouslySetInnerHTML|\bBlob\b/);
-  assert.match(homeSource, /fetch\("\/api\/settings"/);
-  assert.match(homeSource, /hasRedirected\.current = true;\s+window\.location\.assign\(url\)/);
-  assert.match(homeSource, /addEventListener\("push-sync-settled", pushSyncListener, \{ once: true \}\)/);
-  assert.match(homeSource, /redirectToPlatform\(openUrl\)/);
+  assert.doesNotMatch(adminFormSource, /href=\{settings\.splashHtmlUrl\}|continua ativa|Splash HTML ativa/);
+  assert.match(adminFormSource, /Registro histórico inerte/);
 });
 
-test("splash separates logo and artwork and retains accessible controls with reduced motion", () => {
-  assert.match(splashSource, /imageSource\(splashImageUrl\)/);
-  assert.match(splashSource, /<Image alt="" className=\{styles\.artwork\}[^>]+src=\{artwork\}/);
+test("the VIP offer follows actual visibility and is opened only by a voluntary click", () => {
+  assert.doesNotMatch(layoutSource, /NotificationVipBanner/);
+  assert.match(homeSource, /if \(phase !== "offer" \|\| !visible\) return/);
+  assert.match(homeSource, /activeAttempt\.current !== attempt \|\| attempt\.signal\.aborted/);
+  assert.match(notificationBannerSource, /onClick=\{onActivate\}/);
+  assert.doesNotMatch(homeSource, /push-sync-settled/);
+  assert.match(oneSignalInitializerSource, /Notification\.permission === "granted"\) \{\s+await OneSignal\.User\.PushSubscription\.optIn\(\)/);
+  assert.match(oneSignalInitializerSource, /return OneSignal\.Notifications\.requestPermission\(\)/);
+});
+
+test("the splash is a visual transition with accessible messaging and reduced motion", () => {
+  assert.match(splashSource, /imageSource\(identity\.splashImageUrl\)/);
   assert.match(splashSource, /<SplashMark[^>]+logo=\{logo\}/);
-  assert.match(splashSource, /<p role="status">/);
-  assert.match(splashSource, />Abrir agora</);
-  assert.match(splashSource, />Suporte</);
+  assert.match(splashSource, /role=\{preview \? undefined : "status"\}/);
+  assert.match(splashSource, /onOpen && <button[^>]+>Abrir agora</);
+  assert.doesNotMatch(splashSource + homeSource, />Suporte<|<details|<canvas|<video/);
+  assert.doesNotMatch(splashStyles.match(/\.mark\s*\{[^}]+\}/)?.[0] ?? "", /background|border|shadow/);
   assert.match(splashStyles, /\.primary:focus-visible/);
   assert.match(splashStyles, /@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*animation: none/);
+});
+
+test("the administrative preview shares the presentation with the current form and no operational callbacks", () => {
+  assert.match(adminFormSource, /<NativeSplash identity=\{settings\} preview \/>/);
+  assert.doesNotMatch(splashSource, /activateVip|OneSignal|fetch\(|location\.assign|useEffect/);
+  assert.match(oneSignalInitializerSource, /pathname === "\/admin" \|\| pathname\?\.startsWith\("\/admin\/"\)/);
 });
 
 test("installation is requested only from the explicit user action", () => {
@@ -123,20 +298,27 @@ test("standalone and no-prompt states have explicit safe fallbacks", () => {
 
 test("the installation center uses only the supplied brand's app icon", () => {
   assert.doesNotMatch(installComponentSource, /bigpix|apkbig|placeholder/i);
+  assert.match(installPageSource, /installBrandByDomain/);
+  assert.match(installPageSource, /name: settings[.]appShortName/);
+  assert.match(installPageSource, /themeColor: settings[.]themeColor/);
+  assert.match(installPageSource, /backgroundColor: settings[.]backgroundColor/);
   const images = installComponentSource.match(/<Image\b[^>]*>/g) ?? [];
   assert.equal(images.length, 1);
   assert.match(images[0], /src=\{brand\.iconUrl\}/);
 });
 
 test("manifest, service worker and OneSignal integration invariants remain intact", () => {
+  assert.doesNotMatch(oneSignalInitializerSource, /serviceWorkerOverrideForTypical/);
+  assert.match(oneSignalInitializerSource, /serviceWorkerParam: \{ scope: "\/onesignal\/" \}/);
+  assert.match(oneSignalInitializerSource, /serviceWorkerPath: "onesignal\/OneSignalSDKWorker\.js"/);
   assert.match(manifestSource, /start_url: "\/"/);
   assert.match(manifestSource, /display: "standalone"/);
-  assert.match(serviceWorkerSource, /const CACHE_NAME = CACHE_PREFIX \+ "v3"/);
-  assert.match(serviceWorkerSource, /const LEGACY_CACHE_NAME = CACHE_PREFIX \+ "v2"/);
+  assert.match(manifestSource, /src: icon512Src,\s*sizes: "512x512",\s*type: getMimeType\(icon512Src\),\s*purpose: "maskable"/);
+  assert.match(serviceWorkerSource, /const CACHE_NAME = "bigpix-offline-v4"/);
+  assert.match(serviceWorkerSource, /const PREVIOUS_CACHE_NAME = "app-big-v3"/);
+  assert.match(serviceWorkerSource, /const LEGACY_CACHE_NAME = "app-big-v2"/);
   assert.match(serviceWorkerSource, /const OFFLINE_FALLBACK_URL = "\/pwa-offline"/);
   assert.match(serviceWorkerSource, /const MANIFEST_URL = "\/manifest\.webmanifest"/);
-  assert.match(notificationBannerSource, /pathname === "\/instalar"/);
-  assert.match(notificationBannerSource, /!isInstallRoute/);
 });
 
 test("BigPix handles administrative callbacks before launcher or OneSignal work", () => {
@@ -145,7 +327,7 @@ test("BigPix handles administrative callbacks before launcher or OneSignal work"
   assert.ok(callback >= 0 && callback < fetchSettings);
   assert.match(homeSource, /location\.replace\(authCallbackTarget \+ search \+ hash\);\s+return;/);
   const guard = 'if (pathname === "/" && getRootAdminAuthCallbackTarget(search, hash)) return;';
-  const skip = oneSignalInitializer.indexOf(guard);
-  assert.ok(skip >= 0 && skip < oneSignalInitializer.indexOf("window.__ONESIGNAL_INITED__ = true"));
-  assert.ok(skip < oneSignalInitializer.indexOf("OneSignal.init({"));
+  const skip = oneSignalInitializerSource.indexOf(guard);
+  assert.ok(skip >= 0 && skip < oneSignalInitializerSource.indexOf("window.__ONESIGNAL_INITED__ = true"));
+  assert.ok(skip < oneSignalInitializerSource.indexOf("OneSignal.init({"));
 });

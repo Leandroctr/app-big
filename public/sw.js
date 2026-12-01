@@ -1,8 +1,11 @@
-const CACHE_PREFIX = "app-big-";
-const CACHE_NAME = CACHE_PREFIX + "v3";
-const LEGACY_CACHE_NAME = CACHE_PREFIX + "v2";
+// The older worker prunes app-big-* during activation, including after rollback.
+const CACHE_NAME = "bigpix-offline-v4";
+const PREVIOUS_CACHE_NAME = "app-big-v3";
+const LEGACY_CACHE_NAME = "app-big-v2";
 const OFFLINE_FALLBACK_URL = "/pwa-offline";
 const MANIFEST_URL = "/manifest.webmanifest";
+const SPLASH_ICON_URL = "/icons/bigpix-icon-512.png";
+const SPLASH_LOGO_URL = "/pwa/bigpix-splash-logo.png";
 // The fallback can be served on any public navigation. Keep this equal to the CETEC baseline.
 const OFFLINE_CSP = [
   "default-src 'self'",
@@ -46,7 +49,10 @@ function isNavigationRequest(request) {
 }
 
 function isStaticAssetRequest(url) {
-  return url.pathname === MANIFEST_URL || url.pathname.startsWith("/_next/static/");
+  return url.pathname === MANIFEST_URL ||
+    url.pathname === SPLASH_ICON_URL ||
+    url.pathname === SPLASH_LOGO_URL ||
+    url.pathname.startsWith("/_next/static/");
 }
 
 function isSafeToCache(response) {
@@ -94,7 +100,7 @@ async function getOfflineFallback() {
   }
 }
 
-async function precachePublicResource(pathname, type) {
+async function fetchPublicResource(pathname, type) {
   const response = await fetch(new URL(pathname, self.location.origin).href, {
     headers: { Accept: "*/*" },
     credentials: "omit",
@@ -102,17 +108,69 @@ async function precachePublicResource(pathname, type) {
     redirect: "error",
     cache: "no-store",
   });
-  if (!isPublicResource(response, pathname, type)) {
+  if (isPublicResource(response, pathname, type)) {
+    return response;
+  }
+}
+
+async function precachePublicResource(pathname, type) {
+  const response = await fetchPublicResource(pathname, type);
+  if (!response) {
     return false;
   }
-
   const cache = await caches.open(CACHE_NAME);
   await cache.put(pathname, response);
   return true;
 }
 
+function getFallbackAssets(html) {
+  const assets = new Map();
+  for (const [, tag, attributes] of html.matchAll(/<(script|link)\b([^>]*)>/gi)) {
+    const script = tag.toLowerCase() === "script";
+    if (!script && !/\srel=["']stylesheet["']/i.test(attributes)) {
+      continue;
+    }
+    const [, , path] = attributes.match(script
+      ? /\ssrc=(["'])([^"']+)\1/i
+      : /\shref=(["'])([^"']+)\1/i) ?? [];
+    const extension = path?.match(/^\/_next\/static\/(?:immutable\/)?chunks\/[\w-]+\.(js|css)(?:\?dpl=dpl_[\w-]+)?$/)?.[1];
+    if (extension === (script ? "js" : "css")) {
+      assets.set(path, script ? "application/javascript" : "text/css");
+    }
+  }
+  return assets;
+}
+
+async function prepareOfflineFallback() {
+  const fallback = await fetchPublicResource(OFFLINE_FALLBACK_URL, "text/html");
+  if (!fallback) {
+    return false;
+  }
+  const assets = getFallbackAssets(await fallback.clone().text());
+  const types = new Set(assets.values());
+  if (!types.has("text/css") || !types.has("application/javascript")) {
+    return false;
+  }
+  assets.set(SPLASH_ICON_URL, "image/png");
+  assets.set(SPLASH_LOGO_URL, "image/png");
+  const ready = await Promise.all([...assets].map(([path, type]) =>
+    caches.match(path, { cacheName: CACHE_NAME })
+      .then((cached) => isPublicResource(cached, path, type) || precachePublicResource(path, type))
+      .catch(() => false),
+  ));
+  if (!ready.every(Boolean)) {
+    return false;
+  }
+
+  // Publish the document only after its dependencies are available. A failed
+  // refresh leaves the previously validated document and its assets in place.
+  const cache = await caches.open(CACHE_NAME);
+  await cache.put(OFFLINE_FALLBACK_URL, fallback);
+  return true;
+}
+
 function refreshOfflineFallback() {
-  fallbackRefresh ??= precachePublicResource(OFFLINE_FALLBACK_URL, "text/html")
+  fallbackRefresh ??= prepareOfflineFallback()
     .catch(() => false)
     .finally(() => {
       fallbackRefresh = undefined;
@@ -125,7 +183,8 @@ async function installOfflineCache() {
     refreshOfflineFallback(),
     precachePublicResource(MANIFEST_URL, "application/manifest+json").catch(() => false),
   ]);
-  if (!updated && !(await getOfflineFallback())) {
+  // Keep the active worker and its snapshot if replacement preparation fails.
+  if (!updated && (self.registration.active || !(await getOfflineFallback()))) {
     throw new Error("No valid public offline document");
   }
   await self.skipWaiting();
@@ -158,9 +217,12 @@ async function cacheFirstStaticAsset(request) {
     return cachedResponse;
   }
 
-  const legacy = await caches.match(request, { cacheName: LEGACY_CACHE_NAME });
-  if (legacy && isSafeToCache(legacy)) {
-    return legacy;
+  // Pages from earlier builds may still request their versioned chunks.
+  for (const cacheName of [PREVIOUS_CACHE_NAME, LEGACY_CACHE_NAME]) {
+    const previous = await caches.match(request, { cacheName });
+    if (previous && isSafeToCache(previous)) {
+      return previous;
+    }
   }
 
   const networkResponse = await fetch(request, { credentials: "omit" });
@@ -176,16 +238,7 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          // Keep the migration source and its versioned assets during v3.
-          .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME && key !== LEGACY_CACHE_NAME)
-          .map((key) => caches.delete(key)),
-      ),
-    ).then(() => self.clients.claim()),
-  );
+  event.waitUntil(self.clients.claim());
 });
 
 self.addEventListener("fetch", (event) => {
