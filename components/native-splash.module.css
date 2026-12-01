@@ -1,5 +1,6 @@
 .splash {
   --splash-frame: 100vh;
+  --splash-mark-scale: .54;
   --splash-accent: #ffc95a;
   --splash-text: #fff3db;
   --splash-ink: #23062e;
@@ -27,6 +28,16 @@
   .splash { --splash-frame: 100svh; }
 }
 
+/* Match the browser canvas to the Splash when the standalone viewport grows. */
+:global(html):has(> :global(body) > .splash:not(.preview)),
+:global(body):has(> .splash:not(.preview)) {
+  background-color: #23062e;
+}
+
+@supports (height: 100dvh) {
+  .splash:not(.preview) { min-block-size: 100dvh; }
+}
+
 .preview {
   --splash-frame: 22rem;
   border-radius: .75rem;
@@ -41,7 +52,12 @@
 
 .artwork {
   object-fit: cover;
-  opacity: .08;
+  opacity: .045;
+}
+
+/* The historical artwork repeats the lettering already shown in the foreground. */
+.artwork[src*="-android-chrome-512x512.png"] {
+  opacity: 0;
 }
 
 .content {
@@ -54,7 +70,7 @@
 }
 
 .mark {
-  width: min(100%, 25rem, calc(var(--splash-frame) * .54));
+  width: min(79%, 24rem, calc(var(--splash-frame) * var(--splash-mark-scale)));
   aspect-ratio: 1;
   display: grid;
   place-items: center;
@@ -170,6 +186,11 @@
 @keyframes loading {
   0%, 100% { opacity: .42; transform: translateX(-32%) scaleX(.7); }
   50% { opacity: 1; transform: translateX(32%) scaleX(1.18); }
+}
+
+@media (orientation: landscape) and (max-height: 480px) {
+  .splash:not(.preview) { --splash-mark-scale: .4; }
+  .splash:not(.preview) .content { gap: .625rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
