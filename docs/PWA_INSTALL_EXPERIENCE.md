@@ -326,3 +326,19 @@ sem alterar o launcher da raiz.
 Para restaurar a composição anterior de `/instalar`, reverta o commit visual
 da branch `fix/pwa-install-final-ui`.
 
+
+## V2.2 — Splash do BigPix
+
+O Splash usa a marca transparente e a composição nativa compartilhada pela abertura e pela prévia administrativa. O painel continua aceitando as configurações existentes. O HTML legado fica inerte e seus registros permanecem disponíveis. O logo de contingência é uma derivação proporcional de 800 × 800 px do original da landing. O logo atual que reutiliza o ícone de 512 px dá lugar a essa derivação no Splash. Um logo apropriado configurado posteriormente no painel tem precedência online.
+
+A abertura aguarda uma configuração atual e um destino HTTPS válido. Cada reconexão invalida os dados da conexão anterior. O campo redirectDelayMs passou a definir o tempo de exibição do convite VIP, com janela efetiva de 4 a 20 segundos. O valor público observado de 8000 ms permanece intacto. A espera do SDK é limitada a 1,2 s antes da oferta. A janela do convite só corre enquanto a oferta estiver visível. Quem já se inscreveu, negou, dispensou ou está com notificações desabilitadas segue assim que o fluxo permite.
+
+A ativação por clique aguarda até 45 s pela decisão nativa e até mais 8 s pelo ID ativo e pela confirmação da API. Um evento do SDK, isoladamente, não conclui a abertura nem confirma a inscrição. Se a tentativa não confirmar, a contingência oferece Abrir agora e a abertura automática pode prosseguir após 3 s. Um erro de configuração oferece Tentar novamente. A animação CSS independe da navegação.
+
+O worker principal v4 preserva os escopos, filtros, exclusões de admin/API e CSP. O logotipo local entra na preparação validada de /pwa-offline e usa a mesma URL exata quando offline. O cache mantém o último fallback válido se faltarem recursos do novo build. A atualização chega pelo ciclo normal do worker. O manifest, o ícone de instalação e o worker OneSignal permanecem com as referências existentes.
+
+O cache `bigpix-offline-v4` fica fora do prefixo limpo pelo worker v3. Durante a atualização, o HTML novo tenta o PNG transparente da marca e, se ele falhar, tenta o ícone local de 512 px. O worker anterior não prepara os ícones. Quando as duas URLs estiverem indisponíveis, o Splash usa uma miniatura do logotipo oficial incluída no bundle. Se faltar um recurso essencial, o worker novo interrompe a instalação e preserva o controlador ativo e o último fallback válido.
+
+Para rollback, use o deployment de Production que corresponde ao baseline `ee03930318c2ff52f5b35a2db3de0b2444198b3a`. Teste o retorno no mesmo perfil, com o cache e a inscrição VIP preservados.
+
+BigPix conserva o encaminhamento de convites e recuperação de senha para rotas administrativas locais, antes da leitura de configurações e da inicialização do OneSignal. Os escopos de notificação e a URL histórica do worker são preservados.
