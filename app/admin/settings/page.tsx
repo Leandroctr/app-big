@@ -17,7 +17,7 @@ export default async function AdminSettingsPage() {
   return (
     <main
       className="min-h-dvh px-4 py-6 text-slate-950"
-      style={{ backgroundColor: settings.backgroundColor }}
+      style={{ backgroundColor: settings.tenantDomain === "pwa.app-bigpix.com" ? "#F0F4FA" : settings.backgroundColor }}
     >
       <section className="mx-auto grid max-w-6xl gap-6">
         <header className="flex flex-wrap items-end justify-between gap-4">

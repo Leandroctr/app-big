@@ -12,8 +12,8 @@ function getMimeType(url: string): string {
 export default async function manifest(): Promise<MetadataRoute.Manifest> {
   const settings = await getAppSettings();
 
-  const icon192Src = settings.icon192Url || "/icons/icon-192.svg";
-  const icon512Src = settings.icon512Url || "/icons/icon-512.svg";
+  const icon192Src = settings.icon192Url || "/icons/bigpix-blue-192.png";
+  const icon512Src = settings.icon512Url || "/icons/bigpix-blue-512.png";
 
   return {
     name: settings.appName,
@@ -36,7 +36,7 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
         src: icon512Src,
         sizes: "512x512",
         type: getMimeType(icon512Src),
-        purpose: "maskable",
+        purpose: "any",
       },
     ],
   };

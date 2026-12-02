@@ -10,8 +10,8 @@ const PREVIOUS = "app-big-v3";
 const LEGACY = "app-big-v2";
 const FALLBACK = "/pwa-offline";
 const MANIFEST = "/manifest.webmanifest";
-const SPLASH_ICON = "/icons/bigpix-icon-512.png";
-const SPLASH_LOGO = "/pwa/bigpix-splash-logo.png";
+const SPLASH_ICON = "/icons/bigpix-blue-512.png";
+const SPLASH_LOGO = "/pwa/bigpix-blue-offline.png";
 const FALLBACK_CSS = "/_next/static/immutable/chunks/fallback.css";
 const FALLBACK_JS = "/_next/static/immutable/chunks/fallback.js?dpl=dpl_fixture";
 const JSONP_CSP = contentSecurityPolicy + "; script-src-elem 'self' https://api.onesignal.com/sync/123e4567-e89b-42d3-a456-426614174000/web";
@@ -455,3 +455,18 @@ for (const [name, rejected, rejectedPath = FALLBACK_CSS] of [
     assert.equal(await (await existing.cacheStorage.match(FALLBACK, { cacheName: CACHE })).text(), "previous");
   });
 }
+
+test("an installed worker refreshes a previously cached manifest and retains it offline", async () => {
+  let online = true;
+  const worker = loadServiceWorker(async (_request, options) => {
+    assert.equal(options.cache, "no-cache");
+    assert.equal(options.credentials, "omit");
+    if (!online) throw new TypeError("offline");
+    return responseFor(MANIFEST, "updated icon metadata");
+  });
+  await seed(worker, CACHE, MANIFEST, responseFor(MANIFEST, "old icon metadata"));
+  const request = requestFor(MANIFEST);
+  assert.equal(await (await worker.dispatchFetch(request).response).text(), "updated icon metadata");
+  online = false;
+  assert.equal(await (await worker.dispatchFetch(request).response).text(), "updated icon metadata");
+});

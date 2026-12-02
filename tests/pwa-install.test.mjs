@@ -162,18 +162,16 @@ test("the offline launcher revalidates the destination after reconnection", () =
 });
 
 test("the splash uses the original transparent logo and its exact offline cache URL", async () => {
-  const logo = await sharp("public/pwa/bigpix-splash-logo.png").metadata();
-  assert.deepEqual([logo.format, logo.width, logo.height, logo.hasAlpha], ["png", 800, 800, true]);
-  assert.ok(readFileSync("public/pwa/bigpix-splash-logo.png").length <= 500 * 1024);
+  const logo = await sharp("public/pwa/bigpix-blue-offline.png").metadata();
+  assert.deepEqual([logo.format, logo.width, logo.height, logo.hasAlpha], ["png", 1086, 362, true]);
+  assert.ok(readFileSync("public/pwa/bigpix-blue-offline.png").length <= 500 * 1024);
   assert.match(splashSource, /if \(offline \|\| !configured/);
-  assert.match(splashSource, /overrideSrc=\{source === splashLogoUrl \|\| isContingency \|\| isBundledMark \? source : undefined\}/);
-  assert.match(serviceWorkerSource, /const SPLASH_LOGO_URL = "\/pwa\/bigpix-splash-logo\.png"/);
+  assert.match(splashSource, /overrideSrc=\{source === splashLogoUrl \|\| isBundledMark \? source : undefined\}/);
+  assert.match(serviceWorkerSource, /const SPLASH_LOGO_URL = "\/pwa\/bigpix-blue-offline\.png"/);
 });
 
-test("a failed premium logo falls back to the exact icon URL and the bundled mark", () => {
-  assert.ok(splashSource.includes("const fallbackIconUrl = \"/icons/bigpix-icon-512.png\""));
-  assert.match(splashSource, /const isContingency = source === fallbackIconUrl/);
-  assert.match(splashSource, /const nextSource = isContingency \? bundledSplashMark :\s+source === splashLogoUrl \? fallbackIconUrl : splashLogoUrl/);
+test("a failed premium logo uses only transparent signature variants", () => {
+  assert.match(splashSource, /const nextSource = source === splashLogoUrl \? bundledSplashMark : splashLogoUrl/);
   assert.match(splashSource, /onError=\{isBundledMark \? undefined/);
   assert.match(splashSource, /setSource\(\(current\) => current === source \? nextSource : current\)/);
 });
@@ -296,15 +294,16 @@ test("standalone and no-prompt states have explicit safe fallbacks", () => {
   assert.match(installComponentSource, /Adicionar à Tela de Início/);
 });
 
-test("the installation center uses only the supplied brand's app icon", () => {
+test("the installation center uses the supplied brand's icon and signature", () => {
   assert.doesNotMatch(installComponentSource, /bigpix|apkbig|placeholder/i);
   assert.match(installPageSource, /installBrandByDomain/);
   assert.match(installPageSource, /name: settings[.]appShortName/);
   assert.match(installPageSource, /themeColor: settings[.]themeColor/);
   assert.match(installPageSource, /backgroundColor: settings[.]backgroundColor/);
   const images = installComponentSource.match(/<Image\b[^>]*>/g) ?? [];
-  assert.equal(images.length, 1);
+  assert.equal(images.length, 2);
   assert.match(images[0], /src=\{brand\.iconUrl\}/);
+  assert.match(images[1], /src=\{brand\.logoUrl\}/);
 });
 
 test("manifest, service worker and OneSignal integration invariants remain intact", () => {
@@ -313,7 +312,7 @@ test("manifest, service worker and OneSignal integration invariants remain intac
   assert.match(oneSignalInitializerSource, /serviceWorkerPath: "onesignal\/OneSignalSDKWorker\.js"/);
   assert.match(manifestSource, /start_url: "\/"/);
   assert.match(manifestSource, /display: "standalone"/);
-  assert.match(manifestSource, /src: icon512Src,\s*sizes: "512x512",\s*type: getMimeType\(icon512Src\),\s*purpose: "maskable"/);
+  assert.match(manifestSource, /src: icon512Src,\s*sizes: "512x512",\s*type: getMimeType\(icon512Src\),\s*purpose: "any"/);
   assert.match(serviceWorkerSource, /const CACHE_NAME = "bigpix-offline-v4"/);
   assert.match(serviceWorkerSource, /const PREVIOUS_CACHE_NAME = "app-big-v3"/);
   assert.match(serviceWorkerSource, /const LEGACY_CACHE_NAME = "app-big-v2"/);

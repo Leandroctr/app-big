@@ -6,9 +6,8 @@ import type { AppSettings } from "@/lib/app-settings";
 import { bundledSplashMark } from "@/lib/splash-offline-mark";
 import styles from "./native-splash.module.css";
 
-const fallbackIconUrl = "/icons/bigpix-icon-512.png";
 
-export const splashLogoUrl = "/pwa/bigpix-splash-logo.png";
+export const splashLogoUrl = "/pwa/bigpix-blue-offline.png";
 
 export type SplashIdentity = Pick<AppSettings,
   "appName" | "logoUrl" | "icon512Url" | "splashImageUrl" |
@@ -46,10 +45,8 @@ function safeColor(value: string, fallback: string) {
 
 function SplashMark({ logo, appName }: { logo: string; appName: string }) {
   const [source, setSource] = useState(logo);
-  const isContingency = source === fallbackIconUrl;
   const isBundledMark = source === bundledSplashMark;
-  const nextSource = isContingency ? bundledSplashMark :
-    source === splashLogoUrl ? fallbackIconUrl : splashLogoUrl;
+  const nextSource = source === splashLogoUrl ? bundledSplashMark : splashLogoUrl;
   return (
     <div className={styles.mark}>
       <Image
@@ -62,7 +59,7 @@ function SplashMark({ logo, appName }: { logo: string; appName: string }) {
           setSource((current) => current === source ? nextSource : current);
         }}
         // Keep the exact cache key under both old and new workers.
-        overrideSrc={source === splashLogoUrl || isContingency || isBundledMark ? source : undefined}
+        overrideSrc={source === splashLogoUrl || isBundledMark ? source : undefined}
         src={source}
         unoptimized
       />
@@ -79,8 +76,8 @@ export function NativeSplash({
   const logo = getLogo(identity, offline);
   const artwork = offline ? "" : imageSource(identity.splashImageUrl);
   const style = {
-    "--splash-theme": safeColor(identity.themeColor, "#00b0fe"),
-    "--splash-background": safeColor(identity.backgroundColor, "#ffffff"),
+    "--splash-theme": safeColor(identity.themeColor, "#00B8F4"),
+    "--splash-background": safeColor(identity.backgroundColor, "#061946"),
   } as CSSProperties;
 
   return (

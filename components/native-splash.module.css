@@ -1,12 +1,12 @@
 .splash {
   --splash-frame: 100vh;
   --splash-mark-scale: .54;
-  --splash-accent: #ffc95a;
-  --splash-text: #fff3db;
-  --splash-ink: #23062e;
-  --splash-mid: #7d189b;
+  --splash-accent: #FFC52B;
+  --splash-text: #F0F4FA;
+  --splash-ink: #061946;
+  --splash-mid: #0759DB;
   --splash-wash: color-mix(in srgb, var(--splash-mid) 82%, var(--splash-background));
-  --splash-light: color-mix(in srgb, #b44bd7 78%, var(--splash-theme));
+  --splash-light: color-mix(in srgb, #00B8F4 78%, var(--splash-theme));
   position: relative;
   isolation: isolate;
   display: grid;
@@ -21,7 +21,7 @@
   background:
     radial-gradient(ellipse at 50% 37%, color-mix(in srgb, var(--splash-light) 28%, transparent), transparent 50%),
     radial-gradient(ellipse at 46% 38%, var(--splash-wash), transparent 65%),
-    linear-gradient(160deg, #510877, var(--splash-ink) 78%);
+    linear-gradient(160deg, #061946, var(--splash-ink) 78%);
 }
 
 @supports (height: 100svh) {
@@ -31,7 +31,7 @@
 /* Match the browser canvas to the Splash when the standalone viewport grows. */
 :global(html):has(> :global(body) > .splash:not(.preview)),
 :global(body):has(> .splash:not(.preview)) {
-  background-color: #23062e;
+  background-color: #061946;
 }
 
 @supports (height: 100dvh) {
@@ -92,7 +92,7 @@
   margin-block-start: -1rem;
   overflow: hidden;
   border-radius: 1rem;
-  background: #ffc95a40;
+  background: #FFC52B40;
 }
 
 .loader span {
@@ -121,7 +121,7 @@
   width: min(100%, 24rem);
   gap: .5rem;
   padding-block-start: .875rem;
-  border-block-start: 1px solid #ffc95a55;
+  border-block-start: 1px solid #FFC52B55;
 }
 
 .vip h2 {
@@ -158,7 +158,7 @@
 }
 
 .secondary {
-  border: 1px solid #ffc95a77;
+  border: 1px solid #FFC52B77;
   color: var(--splash-text);
   background: transparent;
 }

@@ -262,7 +262,7 @@ export function PwaInstallPage({ brand }: { brand: InstallBrand }) {
             <Image alt="" className={styles.appIcon} height={112} width={112} src={brand.iconUrl} unoptimized />
           )}
           <div>
-            <h1>{brand.name}</h1>
+            {brand.logoUrl ? <h1><Image alt={brand.name} className={styles.brandLogo} height={724} width={2172} src={brand.logoUrl} unoptimized /></h1> : <h1>{brand.name}</h1>}
             <p>Central de instalação</p>
           </div>
         </header>

@@ -64,18 +64,20 @@ export const placeholderIcons = {
 };
 
 export function getFallbackAppSettings(): AppSettings {
+  const tenantDomain = extractHostname(appConfig.publicUrl);
+  const bigPix = tenantDomain === "pwa.app-bigpix.com";
   return {
-    tenantDomain: extractHostname(appConfig.publicUrl),
+    tenantDomain,
     appName: appConfig.name,
     appShortName: appConfig.shortName,
     appDescription: appConfig.description,
     platformUrl: appConfig.platformUrl,
     supportUrl: appConfig.supportUrl,
     publicUrl: appConfig.publicUrl,
-    logoUrl: appConfig.logoUrl,
-    icon192Url: placeholderIcons.icon192,
-    icon512Url: placeholderIcons.icon512,
-    faviconUrl: "",
+    logoUrl: appConfig.logoUrl || (bigPix ? "/pwa/bigpix-blue-logo.png" : ""),
+    icon192Url: bigPix ? "/icons/bigpix-blue-192.png" : placeholderIcons.icon192,
+    icon512Url: bigPix ? "/icons/bigpix-blue-512.png" : placeholderIcons.icon512,
+    faviconUrl: bigPix ? "/icons/bigpix-blue-favicon.png" : "",
     themeColor: appConfig.themeColor,
     backgroundColor: appConfig.backgroundColor,
     splashTitle: appConfig.name,

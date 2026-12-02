@@ -14,10 +14,10 @@ export async function generateMetadata(): Promise<Metadata> {
     manifest: "/manifest.webmanifest",
     metadataBase: settings.publicUrl ? new URL(settings.publicUrl) : undefined,
     icons: {
-      icon: settings.faviconUrl || settings.icon192Url || "/icons/icon-192.svg",
+      icon: settings.faviconUrl || "/icons/bigpix-blue-favicon.png",
       apple: {
-        url: settings.icon192Url || "/icons/icon-192.svg",
-        sizes: "180x180",
+        url: settings.icon192Url || "/icons/bigpix-blue-192.png",
+        sizes: "192x192",
       },
     },
     appleWebApp: {
@@ -51,8 +51,8 @@ export default async function RootLayout({
       <head>
         <link
           rel="apple-touch-icon"
-          sizes="180x180"
-          href={settings.icon192Url || "/icons/icon-192.svg"}
+          sizes="192x192"
+          href={settings.icon192Url || "/icons/bigpix-blue-192.png"}
         />
       </head>
       <body>

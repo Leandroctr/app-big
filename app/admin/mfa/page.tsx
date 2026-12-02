@@ -1,3 +1,4 @@
+import { extractHostname } from "@/lib/app-settings";
 import { redirect } from "next/navigation";
 import {
   getAdminPendingMfaForTenant,
@@ -43,7 +44,7 @@ export default async function AdminMfaPage() {
   return (
     <main
       className="grid min-h-dvh place-items-center px-5 py-8 text-slate-950"
-      style={{ backgroundColor: appConfig.backgroundColor }}
+      style={{ backgroundColor: extractHostname(appConfig.publicUrl) === "pwa.app-bigpix.com" ? "#F0F4FA" : appConfig.backgroundColor }}
     >
       <section className="w-full max-w-md">
         <div className="mb-8">
