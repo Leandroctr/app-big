@@ -1,6 +1,7 @@
 export type InstallBrand = {
   name: string;
   iconUrl?: string;
+  logoUrl?: string;
   installUrl?: string;
   themeColor: string;
   backgroundColor: string;
@@ -16,15 +17,16 @@ export type InstallBrand = {
 export const installBrandByDomain: Readonly<Record<string, Partial<Omit<InstallBrand, "installUrl">>>> = {
   "pwa.app-bigpix.com": {
     name: "BigPix",
-    iconUrl: "/brands/bigpix/icon.png",
-    themeColor: "#6e00b8",
-    backgroundColor: "#fcfcfe",
-    actionBackground: "linear-gradient(180deg, #ae30f5 0%, #7d00d6 69%, #6b00c3 100%)",
-    actionInsetShadow: "inset 0 1px 0 #ae6ee5",
+    iconUrl: "/icons/bigpix-blue-192.png",
+    logoUrl: "/pwa/bigpix-blue-logo.png",
+    themeColor: "#0759DB",
+    backgroundColor: "#F0F4FA",
+    actionBackground: "linear-gradient(180deg, #0759DB 0%, #0648AF 69%, #061946 100%)",
+    actionInsetShadow: "inset 0 1px 0 #00B8F4",
     actionTextColor: "#fff",
-    instructionsBackground: "linear-gradient(120deg, #f7f6ff 0%, #f6f3fe 50%, #f3effa 100%)",
-    stepBackground: "linear-gradient(135deg, #bd57ee, #5e00ca)",
-    stepTileBackground: "linear-gradient(145deg, #faf9ff, #fff)",
-    stepTileShadow: "0 3px 5px #a99ed354",
+    instructionsBackground: "linear-gradient(120deg, #F0F4FA 0%, #F0F4FA 50%, #E5EDF8 100%)",
+    stepBackground: "linear-gradient(135deg, #0759DB, #061946)",
+    stepTileBackground: "linear-gradient(145deg, #F0F4FA, #fff)",
+    stepTileShadow: "0 3px 5px #0759DB30",
   },
 };

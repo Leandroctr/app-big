@@ -267,3 +267,10 @@
     font-size: 0.8125rem;
   }
 }
+
+.brandLogo {
+  margin-inline: auto;
+  display: block;
+  width: min(100%, 10rem);
+  height: auto;
+}

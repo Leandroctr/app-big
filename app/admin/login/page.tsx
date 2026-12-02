@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { appConfig } from "@/lib/app-config";
@@ -119,12 +120,14 @@ export default async function AdminLoginPage({ searchParams }: LoginPageProps) {
   return (
     <main
       className="grid min-h-dvh place-items-center px-5 py-8 text-slate-950"
-      style={{ backgroundColor: appConfig.backgroundColor }}
+      style={{ backgroundColor: extractHostname(appConfig.publicUrl) === "pwa.app-bigpix.com" ? "#F0F4FA" : appConfig.backgroundColor }}
     >
       <section className="w-full max-w-sm">
         <div className="mb-8">
           <p className="text-sm font-semibold text-slate-500">
-            {appConfig.shortName}
+            {extractHostname(appConfig.publicUrl) === "pwa.app-bigpix.com" ? (
+              <Image alt="BigPix" src="/pwa/bigpix-blue-logo.png" width={2172} height={724} className="mb-2 h-auto w-36" unoptimized />
+            ) : appConfig.shortName}
           </p>
           <h1 className="mt-1 text-2xl font-black tracking-normal">
             Admin MVP

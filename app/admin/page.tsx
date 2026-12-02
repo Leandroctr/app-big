@@ -1,3 +1,5 @@
+import Image from "next/image";
+import { extractHostname } from "@/lib/app-settings";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AdminPushForm } from "@/components/admin-push-form";
@@ -85,13 +87,15 @@ export default async function AdminPage() {
   return (
     <main
       className="min-h-dvh px-4 py-6 text-slate-950"
-      style={{ backgroundColor: appConfig.backgroundColor }}
+      style={{ backgroundColor: extractHostname(appConfig.publicUrl) === "pwa.app-bigpix.com" ? "#F0F4FA" : appConfig.backgroundColor }}
     >
       <section className="mx-auto grid max-w-5xl gap-6">
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-sm font-semibold text-slate-500">
-              {appConfig.shortName}
+              {extractHostname(appConfig.publicUrl) === "pwa.app-bigpix.com" ? (
+              <Image alt="BigPix" src="/pwa/bigpix-blue-logo.png" width={2172} height={724} className="mb-2 h-auto w-36" unoptimized />
+            ) : appConfig.shortName}
             </p>
             <h1 className="text-2xl font-black tracking-normal">Painel Admin</h1>
           </div>

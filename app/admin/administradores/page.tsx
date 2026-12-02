@@ -1,3 +1,4 @@
+import { extractHostname } from "@/lib/app-settings";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AdminAdminsForm } from "@/components/admin-admins-form";
@@ -27,7 +28,7 @@ export default async function AdminAdministradoresPage() {
   return (
     <main
       className="min-h-dvh px-4 py-6 text-slate-950"
-      style={{ backgroundColor: appConfig.backgroundColor }}
+      style={{ backgroundColor: extractHostname(appConfig.publicUrl) === "pwa.app-bigpix.com" ? "#F0F4FA" : appConfig.backgroundColor }}
     >
       <section className="mx-auto grid max-w-5xl gap-6">
         <header className="flex flex-wrap items-end justify-between gap-4">

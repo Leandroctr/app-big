@@ -1,5 +1,6 @@
 "use client";
 
+import { extractHostname } from "@/lib/app-settings";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -126,7 +127,7 @@ export default function AdminResetPasswordPage() {
   return (
     <main
       className="grid min-h-dvh place-items-center px-5 py-8 text-slate-950"
-      style={{ backgroundColor: appConfig.backgroundColor }}
+      style={{ backgroundColor: extractHostname(appConfig.publicUrl) === "pwa.app-bigpix.com" ? "#F0F4FA" : appConfig.backgroundColor }}
     >
       <section className="w-full max-w-sm">
         <div className="mb-8">
