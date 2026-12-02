@@ -13,7 +13,7 @@ import {
 
 const installPageSource = readFileSync("app/instalar/page.tsx", "utf8");
 const installComponentSource = readFileSync("components/pwa-install-page.tsx", "utf8");
-const homeSource = readFileSync("app/page.tsx", "utf8");
+const homeSource = readFileSync("components/pwa-launcher.tsx", "utf8");
 const layoutSource = readFileSync("app/layout.tsx", "utf8");
 const adminFormSource = readFileSync("components/admin-settings-form.tsx", "utf8");
 const splashSource = readFileSync("components/native-splash.tsx", "utf8");
@@ -298,8 +298,10 @@ test("the installation center uses the supplied brand's icon and signature", () 
   assert.doesNotMatch(installComponentSource, /bigpix|apkbig|placeholder/i);
   assert.match(installPageSource, /installBrandByDomain/);
   assert.match(installPageSource, /name: settings[.]appShortName/);
-  assert.match(installPageSource, /themeColor: settings[.]themeColor/);
-  assert.match(installPageSource, /backgroundColor: settings[.]backgroundColor/);
+  assert.match(installPageSource, /themeColor: identity[.]themeColor/);
+  assert.match(installPageSource, /backgroundColor: identity[.]backgroundColor/);
+  assert.match(installPageSource, /logoUrl: identity[.]logoUrl/);
+  assert.match(installPageSource, /iconUrl: identity[.]icon192Url/);
   const images = installComponentSource.match(/<Image\b[^>]*>/g) ?? [];
   assert.equal(images.length, 2);
   assert.match(images[0], /src=\{brand\.iconUrl\}/);

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { resolvePwaIdentity } from "@/lib/pwa-identity";
 import "./globals.css";
 import { OneSignalInitializer } from "@/components/onesignal-initializer";
 import { ServiceWorkerRegister } from "@/components/service-worker-register";
@@ -7,6 +8,7 @@ import { getAppSettings } from "@/lib/app-settings.server";
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getAppSettings();
 
+  const identity = resolvePwaIdentity(settings);
   return {
     title: settings.appName,
     description: settings.appDescription,
@@ -14,9 +16,9 @@ export async function generateMetadata(): Promise<Metadata> {
     manifest: "/manifest.webmanifest",
     metadataBase: settings.publicUrl ? new URL(settings.publicUrl) : undefined,
     icons: {
-      icon: settings.faviconUrl || "/icons/bigpix-blue-favicon.png",
+      icon: identity.faviconUrl,
       apple: {
-        url: settings.icon192Url || "/icons/bigpix-blue-192.png",
+        url: identity.icon192Url,
         sizes: "192x192",
       },
     },
@@ -39,22 +41,13 @@ export async function generateViewport(): Promise<Viewport> {
   };
 }
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const settings = await getAppSettings();
-
   return (
     <html lang="pt-BR">
-      <head>
-        <link
-          rel="apple-touch-icon"
-          sizes="192x192"
-          href={settings.icon192Url || "/icons/bigpix-blue-192.png"}
-        />
-      </head>
       <body>
         <ServiceWorkerRegister />
         <OneSignalInitializer />

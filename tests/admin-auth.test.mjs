@@ -318,7 +318,7 @@ test("admin invitation callback parser fails closed across supported formats", (
 });
 
 test("admin invitation activation validates identity, scrubs tokens, and preserves MFA enforcement", () => {
-  const launcher = read("app/page.tsx");
+  const launcher = read("components/pwa-launcher.tsx");
   const activation = read("app/admin/activate/page.tsx");
   const validationRoute = read("app/api/admin/activation/validate/route.ts");
   const login = read("app/admin/login/page.tsx");
