@@ -1,19 +1,21 @@
 import type { MetadataRoute } from "next";
+import { resolvePwaIdentity } from "@/lib/pwa-identity";
 import { getAppSettings } from "@/lib/app-settings.server";
 
 export const dynamic = "force-dynamic";
 
-function getMimeType(url: string): string {
-  if (url.endsWith(".png")) return "image/png";
-  if (url.endsWith(".webp")) return "image/webp";
-  return "image/svg+xml";
+function getMimeType(url: string): string | undefined {
+  const pathname = url.split(/[?#]/, 1)[0].toLowerCase();
+  if (pathname.endsWith(".png")) return "image/png";
+  if (pathname.endsWith(".webp")) return "image/webp";
+  if (pathname.endsWith(".svg")) return "image/svg+xml";
+  return undefined;
 }
 
 export default async function manifest(): Promise<MetadataRoute.Manifest> {
   const settings = await getAppSettings();
 
-  const icon192Src = settings.icon192Url || "/icons/bigpix-blue-192.png";
-  const icon512Src = settings.icon512Url || "/icons/bigpix-blue-512.png";
+  const { icon192Url: icon192Src, icon512Url: icon512Src } = resolvePwaIdentity(settings);
 
   return {
     name: settings.appName,
