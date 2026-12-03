@@ -5,6 +5,7 @@ import { type AppSettings } from "@/lib/app-settings";
 import { resolvePwaIdentity } from "@/lib/pwa-identity";
 import { getInstallUrl } from "@/lib/pwa-install";
 import { installBrandByDomain, type InstallBrand } from "@/lib/pwa-install-brand";
+import { getPwaInstallIcons } from "@/lib/pwa-install-icons";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +19,7 @@ function getInstallBrand(settings: AppSettings): InstallBrand {
     ...brand,
     name: settings.appShortName || identity.appName,
     logoUrl: identity.logoUrl,
-    iconUrl: identity.icon192Url,
+    iconUrl: getPwaInstallIcons(settings).icon192,
     themeColor: identity.themeColor,
     backgroundColor: identity.backgroundColor,
     installUrl: getInstallUrl(settings.publicUrl),
@@ -27,12 +28,15 @@ function getInstallBrand(settings: AppSettings): InstallBrand {
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getAppSettings();
-  const { name } = getInstallBrand(settings);
-  const identity = resolvePwaIdentity(settings);
+  const name = settings.appShortName || settings.appName;
+  const { favicon, apple } = getPwaInstallIcons(settings);
 
   return {
     title: `Instalar ${name}`,
-    icons: { icon: identity.faviconUrl, apple: { url: identity.icon192Url, sizes: "192x192" } },
+    icons: {
+      icon: favicon,
+      apple: { url: apple.href, sizes: apple.sizes },
+    },
     description: `Instale ${name} pela experiência oficial do navegador.`,
     robots: {
       index: true,

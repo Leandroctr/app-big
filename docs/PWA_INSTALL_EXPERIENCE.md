@@ -342,3 +342,13 @@ O cache `bigpix-offline-v4` fica fora do prefixo limpo pelo worker v3. Durante a
 Para rollback, use o deployment de Production que corresponde ao baseline `ee03930318c2ff52f5b35a2db3de0b2444198b3a`. Teste o retorno no mesmo perfil, com o cache e a inscrição VIP preservados.
 
 BigPix conserva o encaminhamento de convites e recuperação de senha para rotas administrativas locais, antes da leitura de configurações e da inicialização do OneSignal. Os escopos de notificação e a URL histórica do worker são preservados.
+
+## Ícones instaláveis do BigPix
+
+Com a arte padrão do BigPix, a raiz e a Central anunciam um `apple-touch-icon` por página. O PNG opaco de 180 × 180 deriva do ícone azul aprovado de 512 × 512 e também fica disponível em `/apple-touch-icon.png`. O manifest anuncia PNGs de 192 × 192 e 512 × 512 em caminhos versionados, preservando a origem, o início e o escopo da instalação. O favicon tem uma versão PNG e um ICO de compatibilidade.
+
+O resolvedor de ícones mapeia os aliases conhecidos para a arte aprovada. A raiz usa a identidade de contingência para renderizar a metadata e o primeiro quadro do Splash sem aguardar o Supabase. A Central e o manifest usam os settings atuais, inclusive URLs de novos ícones, sem rebuild. O logo horizontal da Central e do Splash é tratado separadamente do ícone quadrado. O snapshot local contém apenas a identidade visual, e a navegação comercial exige settings atuais do tenant.
+
+O worker usa `/pwa-offline-v5` e prepara `bigpix-offline-v5` antes de assumir o controle. Mantém os caches legados, inclusive o v4, como contingência. Os caminhos e escopos do OneSignal permanecem os mesmos.
+
+Em iPhone, verificar a arte na ação Adicionar à Tela de Início e na tela de início de um aparelho sem cópia instalada. Verificar separadamente uma instalação anterior, antes de removê-la. A publicação dos assets e a revalidação do manifest não forçam a troca do ícone já salvo pelo sistema operacional. Se somente a instalação anterior continuar com a arte antiga, registrar versão do iOS e comparar com uma instalação nova. Use um aparelho de teste para reinstalação, pois remover a cópia pode afetar dados locais e notificações.

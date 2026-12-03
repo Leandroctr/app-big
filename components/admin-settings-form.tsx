@@ -156,14 +156,6 @@ const coreFields = [
   },
 ] as const;
 
-function formatDimension(meta?: AssetMeta) {
-  if (!meta?.width || !meta.height) {
-    return "Dimensoes nao detectadas";
-  }
-
-  return `${meta.width}x${meta.height} px`;
-}
-
 function getQuality(config: AssetConfig, sizeKb: number) {
   if (sizeKb <= config.idealKb) {
     return { label: "Excelente", pill: "border border-emerald-200 bg-emerald-50 text-emerald-700" };

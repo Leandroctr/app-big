@@ -1,14 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { resolvePwaIdentity } from "@/lib/pwa-identity";
 import "./globals.css";
 import { OneSignalInitializer } from "@/components/onesignal-initializer";
 import { ServiceWorkerRegister } from "@/components/service-worker-register";
 import { getFallbackAppSettings } from "@/lib/app-settings";
+import { getPwaInstallIcons } from "@/lib/pwa-install-icons";
 
 export function generateMetadata(): Metadata {
   const settings = getFallbackAppSettings();
 
-  const identity = resolvePwaIdentity(settings);
+  const { favicon, apple } = getPwaInstallIcons(settings);
   return {
     title: settings.appName,
     description: settings.appDescription,
@@ -16,11 +16,8 @@ export function generateMetadata(): Metadata {
     manifest: "/manifest.webmanifest",
     metadataBase: settings.publicUrl ? new URL(settings.publicUrl) : undefined,
     icons: {
-      icon: identity.faviconUrl,
-      apple: {
-        url: identity.icon192Url,
-        sizes: "192x192",
-      },
+      icon: favicon,
+      apple: { url: apple.href, sizes: apple.sizes },
     },
     appleWebApp: {
       capable: true,
