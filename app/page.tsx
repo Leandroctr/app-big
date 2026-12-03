@@ -1,10 +1,8 @@
-import { connection } from "next/server";
 import PwaLauncher from "@/components/pwa-launcher";
-import { getAppSettings } from "@/lib/app-settings.server";
+import { getFallbackAppSettings } from "@/lib/app-settings";
 import { resolvePwaIdentity } from "@/lib/pwa-identity";
 
-export default async function Home() {
-  await connection();
-  const settings = await getAppSettings();
-  return <PwaLauncher firstFrame={resolvePwaIdentity(settings)} />;
+export default function Home() {
+  const settings = getFallbackAppSettings();
+  return <PwaLauncher firstFrame={resolvePwaIdentity(settings)} tenantDomain={settings.tenantDomain ?? ""} />;
 }

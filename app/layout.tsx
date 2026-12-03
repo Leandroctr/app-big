@@ -3,10 +3,10 @@ import { resolvePwaIdentity } from "@/lib/pwa-identity";
 import "./globals.css";
 import { OneSignalInitializer } from "@/components/onesignal-initializer";
 import { ServiceWorkerRegister } from "@/components/service-worker-register";
-import { getAppSettings } from "@/lib/app-settings.server";
+import { getFallbackAppSettings } from "@/lib/app-settings";
 
-export async function generateMetadata(): Promise<Metadata> {
-  const settings = await getAppSettings();
+export function generateMetadata(): Metadata {
+  const settings = getFallbackAppSettings();
 
   const identity = resolvePwaIdentity(settings);
   return {
@@ -30,11 +30,9 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export async function generateViewport(): Promise<Viewport> {
-  const settings = await getAppSettings();
-
+export function generateViewport(): Viewport {
   return {
-    themeColor: settings.themeColor,
+    themeColor: getFallbackAppSettings().themeColor,
     width: "device-width",
     initialScale: 1,
     viewportFit: "cover",

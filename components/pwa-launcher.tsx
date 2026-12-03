@@ -6,6 +6,7 @@ import { NotificationVipBanner } from "@/components/notification-vip-banner";
 import { activateVip, dismissVipOffer, getVipAvailability, subscribeVipAvailability } from "@/components/onesignal-initializer";
 import { getRootAdminAuthCallbackTarget } from "@/lib/admin-invite";
 import { appConfigClient } from "@/lib/app-config.client";
+import { parseVisualSnapshot, readVisualSnapshot, resolvePwaIdentity, storeVisualSnapshot, subscribeVisualSnapshot } from "@/lib/pwa-identity";
 import { getCommercialDestination, getLaunchPhase, getVipWindow, splashTiming, type VipAvailability, type VipState } from "@/lib/splash-launcher";
 
 type LauncherSettings = SplashIdentity & {
@@ -36,7 +37,7 @@ function getConnection() {
 
 function subscribeToConnection(notify: () => void) {
   function update() {
-    connection = { online: navigator.onLine, epoch: connection.epoch + 1 };
+    getConnection();
     notify();
   }
   window.addEventListener("online", update);
@@ -69,13 +70,22 @@ function parseSettings(value: unknown): LauncherSettings | null {
   };
 }
 
-export default function Home({ firstFrame = initialIdentity }: { firstFrame?: SplashIdentity }) {
+export default function Home({ firstFrame, tenantDomain }: {
+  firstFrame: ReturnType<typeof resolvePwaIdentity>;
+  tenantDomain: string;
+}) {
+  const snapshot = useSyncExternalStore(subscribeVisualSnapshot, () => readVisualSnapshot(tenantDomain), () => null);
+  const visualIdentity = parseVisualSnapshot(snapshot, firstFrame);
   const { online, epoch } = useSyncExternalStore(subscribeToConnection, getConnection, () => serverConnection);
   const visible = useSyncExternalStore(subscribeToVisibility, () => document.visibilityState === "visible", () => true);
   const availability = useSyncExternalStore(subscribeVipAvailability, getVipAvailability, (): VipAvailability => "pending");
   const [retry, setRetry] = useState(0);
   const requestKey = epoch + "/" + retry;
-  const [loaded, setLoaded] = useState<{ key: string; settings: LauncherSettings | null }>();
+  const [loaded, setLoaded] = useState<{
+    key: string;
+    settings: LauncherSettings | null;
+    identity?: ReturnType<typeof resolvePwaIdentity>;
+  }>();
   const [sdkExpired, setSdkExpired] = useState<string>();
   const [vip, setVip] = useState<VipState>("idle");
   const [navigationFailed, setNavigationFailed] = useState<string>();
@@ -111,18 +121,26 @@ export default function Home({ firstFrame = initialIdentity }: { firstFrame?: Sp
 
     async function readSettings() {
       let result: LauncherSettings | null = null;
+      let identity: ReturnType<typeof resolvePwaIdentity> | undefined;
       try {
         const response = await fetch("/api/settings", { cache: "no-store", signal: controller.signal });
         if (response.ok) {
           const payload = await response.json();
-          if (payload?.ok === true && !controller.signal.aborted) result = parseSettings(payload.settings);
+          if (payload?.ok === true && !controller.signal.aborted &&
+              payload.source === "database" && payload.settings?.tenantDomain === tenantDomain) {
+            result = parseSettings(payload.settings);
+            if (result && !cancelled) {
+              identity = resolvePwaIdentity(payload.settings);
+              storeVisualSnapshot(tenantDomain, payload.settings);
+            }
+          }
         }
       } catch {
         // Retrying is safer than navigating to data from the previous connection.
       } finally {
         window.clearTimeout(timeout);
       }
-      if (!cancelled) setLoaded({ key: requestKey, settings: result });
+      if (!cancelled) setLoaded({ key: requestKey, settings: result, identity });
     }
     void readSettings();
 
@@ -131,7 +149,7 @@ export default function Home({ firstFrame = initialIdentity }: { firstFrame?: Sp
       controller.abort();
       window.clearTimeout(timeout);
     };
-  }, [epoch, online, requestKey]);
+  }, [epoch, online, requestKey, tenantDomain]);
 
   useEffect(() => {
     if (phase !== "sdk" || !visible) return;
@@ -205,7 +223,7 @@ export default function Home({ firstFrame = initialIdentity }: { firstFrame?: Sp
 
   return (
     <NativeSplash
-      identity={settings ?? firstFrame}
+      identity={response?.identity ?? visualIdentity}
       offline={!online}
       notice={notice}
       busy={!notice || phase === "permission" || phase === "sync"}

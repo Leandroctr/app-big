@@ -5,10 +5,10 @@ import vm from "node:vm";
 import { contentSecurityPolicy } from "../next.config.ts";
 
 const ORIGIN = "https://pwa.test";
-const CACHE = "bigpix-offline-v4";
+const CACHE = "bigpix-offline-v5";
 const PREVIOUS = "app-big-v3";
 const LEGACY = "app-big-v2";
-const FALLBACK = "/pwa-offline";
+const FALLBACK = "/pwa-offline-v5";
 const MANIFEST = "/manifest.webmanifest";
 const SPLASH_ICON = "/icons/bigpix-blue-512.png";
 const SPLASH_LOGO = "/pwa/bigpix-blue-offline.png";
@@ -333,7 +333,7 @@ const badFallbacks = [
   ["Set-Cookie", () => responseFor(FALLBACK, "invalid", { headers: { "Set-Cookie": "session=test-only" } })],
   ["redirected response", () => responseFor(FALLBACK, "invalid", { redirected: true })],
   ["different path", () => responseFor("/instalar", "invalid")],
-  ["different origin", () => responseFor("https://outside.test/pwa-offline", "invalid")],
+  ["different origin", () => responseFor("https://outside.test/pwa-offline-v5", "invalid")],
   ["JSONP CSP", () => responseFor(FALLBACK, "invalid", { headers: { "Content-Security-Policy": JSONP_CSP } })],
   ["missing CSP", () => {
     const response = responseFor(FALLBACK, "invalid");

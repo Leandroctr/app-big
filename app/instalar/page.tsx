@@ -26,10 +26,13 @@ function getInstallBrand(settings: AppSettings): InstallBrand {
 }
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { name } = getInstallBrand(await getAppSettings());
+  const settings = await getAppSettings();
+  const { name } = getInstallBrand(settings);
+  const identity = resolvePwaIdentity(settings);
 
   return {
     title: `Instalar ${name}`,
+    icons: { icon: identity.faviconUrl, apple: { url: identity.icon192Url, sizes: "192x192" } },
     description: `Instale ${name} pela experiência oficial do navegador.`,
     robots: {
       index: true,

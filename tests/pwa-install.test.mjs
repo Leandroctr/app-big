@@ -157,7 +157,7 @@ test("the offline launcher revalidates the destination after reconnection", () =
   assert.match(homeSource, /window\.addEventListener\("online", update\)/);
   assert.match(homeSource, /window\.addEventListener\("offline", update\)/);
   assert.match(homeSource, /loaded\?\.key === requestKey/);
-  assert.match(homeSource, /if \(hasRedirected\.current \|\| !online \|\| !navigator\.onLine \|\| getConnection\(\)\.epoch !== epoch\) return;[\s\S]*fetch\("\/api\/settings"[\s\S]*\}, \[epoch, online, requestKey\]\)/);
+  assert.match(homeSource, /if \(hasRedirected\.current \|\| !online \|\| !navigator\.onLine \|\| getConnection\(\)\.epoch !== epoch\) return;[\s\S]*fetch\("\/api\/settings"[\s\S]*\}, \[epoch, online, requestKey, tenantDomain\]\)/);
   assert.match(homeSource, /!navigator\.onLine \|\| getConnection\(\)\.epoch !== epoch \|\| hasRedirected\.current/);
 });
 
@@ -315,11 +315,19 @@ test("manifest, service worker and OneSignal integration invariants remain intac
   assert.match(manifestSource, /start_url: "\/"/);
   assert.match(manifestSource, /display: "standalone"/);
   assert.match(manifestSource, /src: icon512Src,\s*sizes: "512x512",\s*type: getMimeType\(icon512Src\),\s*purpose: "any"/);
-  assert.match(serviceWorkerSource, /const CACHE_NAME = "bigpix-offline-v4"/);
+  assert.match(serviceWorkerSource, /const CACHE_NAME = "bigpix-offline-v5"/);
   assert.match(serviceWorkerSource, /const PREVIOUS_CACHE_NAME = "app-big-v3"/);
   assert.match(serviceWorkerSource, /const LEGACY_CACHE_NAME = "app-big-v2"/);
-  assert.match(serviceWorkerSource, /const OFFLINE_FALLBACK_URL = "\/pwa-offline"/);
+  assert.match(serviceWorkerSource, /const OFFLINE_FALLBACK_URL = "\/pwa-offline-v5"/);
   assert.match(serviceWorkerSource, /const MANIFEST_URL = "\/manifest\.webmanifest"/);
+});
+
+test("the first frame and root metadata do not read operational settings", () => {
+  for (const source of ["app/page.tsx", "app/layout.tsx"].map((file) => readFileSync(file, "utf8"))) {
+    assert.match(source, /getFallbackAppSettings/);
+    assert.doesNotMatch(source, /getAppSettings|await |app-settings.server/);
+  }
+  assert.match(homeSource, /payload.source === "database" && payload.settings?.tenantDomain === tenantDomain/);
 });
 
 test("BigPix handles administrative callbacks before launcher or OneSignal work", () => {

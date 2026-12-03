@@ -1,5 +1,7 @@
 "use client";
 
+import { storeVisualSnapshot } from "@/lib/pwa-identity";
+
 import Image from "next/image";
 import { useRef, useState } from "react";
 import { NativeSplash } from "@/components/native-splash";
@@ -355,6 +357,7 @@ export function AdminSettingsForm({ initialSettings }: AdminSettingsFormProps) {
     }
 
     setSettings(result.settings);
+    storeVisualSnapshot(settings.tenantDomain ?? "", result.settings);
     setStatus({
       type: "success",
       message: "Configuracoes salvas com sucesso.",

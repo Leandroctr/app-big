@@ -24,6 +24,7 @@ export async function GET() {
     .from("app_settings")
     .select("*")
     .eq("tenant_domain", hostname)
+    .abortSignal(AbortSignal.timeout(4500))
     .maybeSingle();
 
   const durationMs = Date.now() - startMs;
