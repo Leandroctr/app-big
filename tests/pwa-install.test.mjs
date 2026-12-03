@@ -327,7 +327,7 @@ test("the first frame and root metadata do not read operational settings", () =>
     assert.match(source, /getFallbackAppSettings/);
     assert.doesNotMatch(source, /getAppSettings|await |app-settings.server/);
   }
-  assert.match(homeSource, /payload.source === "database" && payload.settings?.tenantDomain === tenantDomain/);
+  assert.ok(homeSource.includes('payload.source === "database" && payload.settings?.tenantDomain === tenantDomain'));
 });
 
 test("BigPix handles administrative callbacks before launcher or OneSignal work", () => {
