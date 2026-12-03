@@ -345,8 +345,10 @@ BigPix conserva o encaminhamento de convites e recuperação de senha para rotas
 
 ## Ícones instaláveis do BigPix
 
-Dois pontos anunciam o mesmo ícone de instalação para iPhone. A raiz e a Central servem um link `apple-touch-icon` no cabeçalho, com PNG opaco de 180 × 180, derivado do ícone azul aprovado de 512 × 512. O arquivo convencional em `/apple-touch-icon.png` leva à mesma arte. O manifest anuncia PNGs de 192 × 192 e 512 × 512 em caminhos versionados, preservando a origem, o início e o escopo da instalação. O favicon tem uma versão PNG e um ICO de compatibilidade.
+Com a arte padrão do BigPix, a raiz e a Central anunciam um `apple-touch-icon` por página. O PNG opaco de 180 × 180 deriva do ícone azul aprovado de 512 × 512 e também fica disponível em `/apple-touch-icon.png`. O manifest anuncia PNGs de 192 × 192 e 512 × 512 em caminhos versionados, preservando a origem, o início e o escopo da instalação. O favicon tem uma versão PNG e um ICO de compatibilidade.
 
-Os aliases conhecidos que apareciam na raiz pré-renderizada são mapeados na entrega de ícones. Alterações futuras de arte devem conferir a página inicial, a Central, o manifest e as versões efetivamente servidas após build. Altere os caminhos ao trocar os bytes. Preserve os assets antigos usados pelo worker e pelo Splash.
+O resolvedor de ícones mapeia os aliases conhecidos para a arte aprovada. A raiz usa a identidade de contingência para renderizar a metadata e o primeiro quadro do Splash sem aguardar o Supabase. A Central e o manifest usam os settings atuais, inclusive URLs de novos ícones, sem rebuild. O logo horizontal da Central e do Splash é tratado separadamente do ícone quadrado. O snapshot local contém apenas a identidade visual, e a navegação comercial exige settings atuais do tenant.
+
+O worker usa `/pwa-offline-v5` e prepara `bigpix-offline-v5` antes de assumir o controle. Mantém os caches legados, inclusive o v4, como contingência. Os caminhos e escopos do OneSignal permanecem os mesmos.
 
 Em iPhone, verificar a arte na ação Adicionar à Tela de Início e na tela de início de um aparelho sem cópia instalada. Verificar separadamente uma instalação anterior, antes de removê-la. A publicação dos assets e a revalidação do manifest não forçam a troca do ícone já salvo pelo sistema operacional. Se somente a instalação anterior continuar com a arte antiga, registrar versão do iOS e comparar com uma instalação nova. Use um aparelho de teste para reinstalação, pois remover a cópia pode afetar dados locais e notificações.

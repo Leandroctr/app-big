@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { parseVisualSnapshot, resolvePwaIdentity } from "../lib/pwa-identity.ts";
 import sharp from "sharp";
 import { bigPixInstallIcons, getPwaInstallIcons } from "../lib/pwa-install-icons.ts";
 import { completeVipActivation, getCommercialDestination, getLaunchPhase, getVipWindow } from "../lib/splash-launcher.ts";
@@ -14,7 +15,7 @@ import {
 
 const installPageSource = readFileSync("app/instalar/page.tsx", "utf8");
 const installComponentSource = readFileSync("components/pwa-install-page.tsx", "utf8");
-const homeSource = readFileSync("app/page.tsx", "utf8");
+const homeSource = readFileSync("components/pwa-launcher.tsx", "utf8");
 const layoutSource = readFileSync("app/layout.tsx", "utf8");
 const adminFormSource = readFileSync("components/admin-settings-form.tsx", "utf8");
 const splashSource = readFileSync("components/native-splash.tsx", "utf8");
@@ -158,7 +159,7 @@ test("the offline launcher revalidates the destination after reconnection", () =
   assert.match(homeSource, /window\.addEventListener\("online", update\)/);
   assert.match(homeSource, /window\.addEventListener\("offline", update\)/);
   assert.match(homeSource, /loaded\?\.key === requestKey/);
-  assert.match(homeSource, /if \(hasRedirected\.current \|\| !online \|\| !navigator\.onLine \|\| getConnection\(\)\.epoch !== epoch\) return;[\s\S]*fetch\("\/api\/settings"[\s\S]*\}, \[epoch, online, requestKey\]\)/);
+  assert.match(homeSource, /if \(hasRedirected\.current \|\| !online \|\| !navigator\.onLine \|\| getConnection\(\)\.epoch !== epoch\) return;[\s\S]*fetch\("\/api\/settings"[\s\S]*\}, \[epoch, online, requestKey, tenantDomain\]\)/);
   assert.match(homeSource, /!navigator\.onLine \|\| getConnection\(\)\.epoch !== epoch \|\| hasRedirected\.current/);
 });
 
@@ -299,8 +300,10 @@ test("the installation center uses the supplied brand's icon and signature", () 
   assert.doesNotMatch(installComponentSource, /bigpix|apkbig|placeholder/i);
   assert.match(installPageSource, /installBrandByDomain/);
   assert.match(installPageSource, /name: settings[.]appShortName/);
-  assert.match(installPageSource, /themeColor: settings[.]themeColor/);
-  assert.match(installPageSource, /backgroundColor: settings[.]backgroundColor/);
+  assert.match(installPageSource, /themeColor: identity[.]themeColor/);
+  assert.match(installPageSource, /backgroundColor: identity[.]backgroundColor/);
+  assert.match(installPageSource, /logoUrl: identity[.]logoUrl/);
+  assert.match(installPageSource, /iconUrl: getPwaInstallIcons\(settings\)\.icon192/);
   const images = installComponentSource.match(/<Image\b[^>]*>/g) ?? [];
   assert.equal(images.length, 2);
   assert.match(images[0], /src=\{brand\.iconUrl\}/);
@@ -314,11 +317,37 @@ test("manifest, service worker and OneSignal integration invariants remain intac
   assert.match(manifestSource, /start_url: "\/"/);
   assert.match(manifestSource, /display: "standalone"/);
   assert.match(manifestSource, /src: icon512Src,\s*sizes: "512x512",\s*type: getMimeType\(icon512Src\),\s*purpose: "any"/);
-  assert.match(serviceWorkerSource, /const CACHE_NAME = "bigpix-offline-v4"/);
+  assert.match(serviceWorkerSource, /const CACHE_NAME = "bigpix-offline-v5"/);
   assert.match(serviceWorkerSource, /const PREVIOUS_CACHE_NAME = "app-big-v3"/);
   assert.match(serviceWorkerSource, /const LEGACY_CACHE_NAME = "app-big-v2"/);
-  assert.match(serviceWorkerSource, /const OFFLINE_FALLBACK_URL = "\/pwa-offline"/);
+  assert.match(serviceWorkerSource, /const OFFLINE_FALLBACK_URL = "\/pwa-offline-v5"/);
   assert.match(serviceWorkerSource, /const MANIFEST_URL = "\/manifest\.webmanifest"/);
+});
+
+test("BigPix keeps installation icons separate from its horizontal signature", () => {
+  const legacyLogo = "https://assets.example.test/logo/123-bigpix-512x512.png";
+  const settings = {
+    logoUrl: legacyLogo,
+    icon192Url: "/icons/bigpix-blue-192.png",
+    icon512Url: "/icons/bigpix-blue-512.png",
+    faviconUrl: "/icons/bigpix-blue-favicon.png",
+  };
+  const identity = resolvePwaIdentity(settings);
+  assert.equal(identity.logoUrl, "/pwa/bigpix-blue-logo.png");
+  assert.equal(identity.icon192Url, settings.icon192Url);
+  assert.equal(identity.icon512Url, settings.icon512Url);
+  assert.equal(identity.faviconUrl, settings.faviconUrl);
+  assert.equal(parseVisualSnapshot(JSON.stringify(settings), identity).logoUrl, identity.logoUrl);
+  assert.equal(resolvePwaIdentity({ ...settings, logoUrl: settings.icon512Url + "?v=2" }).logoUrl, identity.logoUrl);
+  assert.equal(resolvePwaIdentity({ ...settings, logoUrl: "/pwa/horizontal.webp" }).logoUrl, "/pwa/horizontal.webp");
+});
+
+test("the first frame and root metadata do not read operational settings", () => {
+  for (const source of ["app/page.tsx", "app/layout.tsx"].map((file) => readFileSync(file, "utf8"))) {
+    assert.match(source, /getFallbackAppSettings/);
+    assert.doesNotMatch(source, /getAppSettings|await |app-settings.server/);
+  }
+  assert.ok(homeSource.includes('payload.source === "database" && payload.settings?.tenantDomain === tenantDomain'));
 });
 
 test("BigPix handles administrative callbacks before launcher or OneSignal work", () => {
@@ -364,8 +393,14 @@ test("BigPix delivers one versioned set from current settings and the known prer
       apple: { href: custom.icon192Url, sizes: "192x192" },
     });
   }
-  assert.equal((layoutSource.match(/rel="apple-touch-icon"/g) ?? []).length, 1);
-  assert.doesNotMatch(layoutSource, /\bapple:\s*\{/);
+  for (const source of [layoutSource, installPageSource]) {
+    assert.match(source, /const \{ favicon, apple \} = getPwaInstallIcons\(settings\)/);
+    assert.equal((source.match(/\bapple:\s*\{/g) ?? []).length, 1);
+    assert.match(source, /apple: \{ url: apple\.href, sizes: apple\.sizes \}/);
+    assert.doesNotMatch(source, /rel="apple-touch-icon"/);
+  }
+  assert.match(manifestSource, /export const dynamic = "force-dynamic"/);
+  assert.match(manifestSource, /getPwaInstallIcons\(settings\)/);
 });
 
 test("BigPix installation icons ship the approved opaque PNGs and a 180px Apple derivative", async () => {

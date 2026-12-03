@@ -2,19 +2,23 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { OneSignalInitializer } from "@/components/onesignal-initializer";
 import { ServiceWorkerRegister } from "@/components/service-worker-register";
-import { getAppSettings } from "@/lib/app-settings.server";
+import { getFallbackAppSettings } from "@/lib/app-settings";
 import { getPwaInstallIcons } from "@/lib/pwa-install-icons";
 
-export async function generateMetadata(): Promise<Metadata> {
-  const settings = await getAppSettings();
+export function generateMetadata(): Metadata {
+  const settings = getFallbackAppSettings();
 
+  const { favicon, apple } = getPwaInstallIcons(settings);
   return {
     title: settings.appName,
     description: settings.appDescription,
     applicationName: settings.appName,
     manifest: "/manifest.webmanifest",
     metadataBase: settings.publicUrl ? new URL(settings.publicUrl) : undefined,
-    icons: { icon: getPwaInstallIcons(settings).favicon },
+    icons: {
+      icon: favicon,
+      apple: { url: apple.href, sizes: apple.sizes },
+    },
     appleWebApp: {
       capable: true,
       statusBarStyle: "black-translucent",
@@ -23,33 +27,22 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export async function generateViewport(): Promise<Viewport> {
-  const settings = await getAppSettings();
-
+export function generateViewport(): Viewport {
   return {
-    themeColor: settings.themeColor,
+    themeColor: getFallbackAppSettings().themeColor,
     width: "device-width",
     initialScale: 1,
     viewportFit: "cover",
   };
 }
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const { apple } = getPwaInstallIcons(await getAppSettings());
-
   return (
     <html lang="pt-BR">
-      <head>
-        <link
-          rel="apple-touch-icon"
-          sizes={apple.sizes}
-          href={apple.href}
-        />
-      </head>
       <body>
         <ServiceWorkerRegister />
         <OneSignalInitializer />

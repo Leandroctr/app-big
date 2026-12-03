@@ -4,10 +4,12 @@ import { getPwaInstallIcons } from "@/lib/pwa-install-icons";
 
 export const dynamic = "force-dynamic";
 
-function getMimeType(url: string): string {
-  if (url.endsWith(".png")) return "image/png";
-  if (url.endsWith(".webp")) return "image/webp";
-  return "image/svg+xml";
+function getMimeType(url: string): string | undefined {
+  const pathname = url.split(/[?#]/, 1)[0].toLowerCase();
+  if (pathname.endsWith(".png")) return "image/png";
+  if (pathname.endsWith(".webp")) return "image/webp";
+  if (pathname.endsWith(".svg")) return "image/svg+xml";
+  return undefined;
 }
 
 export default async function manifest(): Promise<MetadataRoute.Manifest> {

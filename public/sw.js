@@ -1,8 +1,9 @@
 // The older worker prunes app-big-* during activation, including after rollback.
-const CACHE_NAME = "bigpix-offline-v4";
+const CACHE_NAME = "bigpix-offline-v5";
+const V4_CACHE_NAME = "bigpix-offline-v4";
 const PREVIOUS_CACHE_NAME = "app-big-v3";
 const LEGACY_CACHE_NAME = "app-big-v2";
-const OFFLINE_FALLBACK_URL = "/pwa-offline";
+const OFFLINE_FALLBACK_URL = "/pwa-offline-v5";
 const MANIFEST_URL = "/manifest.webmanifest";
 const SPLASH_ICON_URL = "/icons/bigpix-blue-512.png";
 const SPLASH_LOGO_URL = "/pwa/bigpix-blue-offline.png";
@@ -91,6 +92,11 @@ async function getOfflineFallback() {
   const current = await caches.match(OFFLINE_FALLBACK_URL, { cacheName: CACHE_NAME });
   if (isPublicResource(current, OFFLINE_FALLBACK_URL, "text/html")) {
     return current;
+  }
+
+  for (const cacheName of [V4_CACHE_NAME, PREVIOUS_CACHE_NAME]) {
+    const previous = await caches.match("/pwa-offline", { cacheName });
+    if (isPublicResource(previous, "/pwa-offline", "text/html")) return previous;
   }
 
   const legacy = await caches.match("/", { cacheName: LEGACY_CACHE_NAME });
@@ -232,7 +238,7 @@ async function cacheFirstStaticAsset(request) {
   }
 
   // Pages from earlier builds may still request their versioned chunks.
-  for (const cacheName of [PREVIOUS_CACHE_NAME, LEGACY_CACHE_NAME]) {
+  for (const cacheName of [V4_CACHE_NAME, PREVIOUS_CACHE_NAME, LEGACY_CACHE_NAME]) {
     const previous = await caches.match(request, { cacheName });
     if (previous && isSafeToCache(previous)) {
       return previous;

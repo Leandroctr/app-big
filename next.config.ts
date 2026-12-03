@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const scriptSources = "'self' 'unsafe-inline' https://cdn.onesignal.com";
-const offlineDocumentPath = "/pwa-offline";
+// Earlier workers keep their validated document when the retired route misses.
+const offlineDocumentPath = "/pwa-offline-v5";
 const oneSignalAppIdPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
