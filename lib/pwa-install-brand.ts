@@ -1,3 +1,5 @@
+import { bigPixInstallIcons } from "@/lib/pwa-install-icons";
+
 export type InstallBrand = {
   name: string;
   iconUrl?: string;
@@ -17,7 +19,7 @@ export type InstallBrand = {
 export const installBrandByDomain: Readonly<Record<string, Partial<Omit<InstallBrand, "installUrl">>>> = {
   "pwa.app-bigpix.com": {
     name: "BigPix",
-    iconUrl: "/icons/bigpix-blue-192.png",
+    iconUrl: bigPixInstallIcons.icon192,
     logoUrl: "/pwa/bigpix-blue-logo.png",
     themeColor: "#0759DB",
     backgroundColor: "#F0F4FA",

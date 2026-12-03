@@ -3,6 +3,7 @@ import "./globals.css";
 import { OneSignalInitializer } from "@/components/onesignal-initializer";
 import { ServiceWorkerRegister } from "@/components/service-worker-register";
 import { getAppSettings } from "@/lib/app-settings.server";
+import { getPwaInstallIcons } from "@/lib/pwa-install-icons";
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getAppSettings();
@@ -13,13 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
     applicationName: settings.appName,
     manifest: "/manifest.webmanifest",
     metadataBase: settings.publicUrl ? new URL(settings.publicUrl) : undefined,
-    icons: {
-      icon: settings.faviconUrl || "/icons/bigpix-blue-favicon.png",
-      apple: {
-        url: settings.icon192Url || "/icons/bigpix-blue-192.png",
-        sizes: "192x192",
-      },
-    },
+    icons: { icon: getPwaInstallIcons(settings).favicon },
     appleWebApp: {
       capable: true,
       statusBarStyle: "black-translucent",
@@ -44,15 +39,15 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const settings = await getAppSettings();
+  const { apple } = getPwaInstallIcons(await getAppSettings());
 
   return (
     <html lang="pt-BR">
       <head>
         <link
           rel="apple-touch-icon"
-          sizes="192x192"
-          href={settings.icon192Url || "/icons/bigpix-blue-192.png"}
+          sizes={apple.sizes}
+          href={apple.href}
         />
       </head>
       <body>

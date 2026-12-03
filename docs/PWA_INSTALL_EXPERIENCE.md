@@ -342,3 +342,11 @@ O cache `bigpix-offline-v4` fica fora do prefixo limpo pelo worker v3. Durante a
 Para rollback, use o deployment de Production que corresponde ao baseline `ee03930318c2ff52f5b35a2db3de0b2444198b3a`. Teste o retorno no mesmo perfil, com o cache e a inscrição VIP preservados.
 
 BigPix conserva o encaminhamento de convites e recuperação de senha para rotas administrativas locais, antes da leitura de configurações e da inicialização do OneSignal. Os escopos de notificação e a URL histórica do worker são preservados.
+
+## Ícones instaláveis do BigPix
+
+Dois pontos anunciam o mesmo ícone de instalação para iPhone. A raiz e a Central servem um link `apple-touch-icon` no cabeçalho, com PNG opaco de 180 × 180, derivado do ícone azul aprovado de 512 × 512. O arquivo convencional em `/apple-touch-icon.png` leva à mesma arte. O manifest anuncia PNGs de 192 × 192 e 512 × 512 em caminhos versionados, preservando a origem, o início e o escopo da instalação. O favicon tem uma versão PNG e um ICO de compatibilidade.
+
+Os aliases conhecidos que apareciam na raiz pré-renderizada são mapeados na entrega de ícones. Alterações futuras de arte devem conferir a página inicial, a Central, o manifest e as versões efetivamente servidas após build. Altere os caminhos ao trocar os bytes. Preserve os assets antigos usados pelo worker e pelo Splash.
+
+Em iPhone, verificar a arte na ação Adicionar à Tela de Início e na tela de início de um aparelho sem cópia instalada. Verificar separadamente uma instalação anterior, antes de removê-la. A publicação dos assets e a revalidação do manifest não forçam a troca do ícone já salvo pelo sistema operacional. Se somente a instalação anterior continuar com a arte antiga, registrar versão do iOS e comparar com uma instalação nova. Use um aparelho de teste para reinstalação, pois remover a cópia pode afetar dados locais e notificações.
