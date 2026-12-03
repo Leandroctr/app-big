@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { parseVisualSnapshot, resolvePwaIdentity } from "../lib/pwa-identity.ts";
 import sharp from "sharp";
 import { completeVipActivation, getCommercialDestination, getLaunchPhase, getVipWindow } from "../lib/splash-launcher.ts";
 import {
@@ -320,6 +321,24 @@ test("manifest, service worker and OneSignal integration invariants remain intac
   assert.match(serviceWorkerSource, /const LEGACY_CACHE_NAME = "app-big-v2"/);
   assert.match(serviceWorkerSource, /const OFFLINE_FALLBACK_URL = "\/pwa-offline-v5"/);
   assert.match(serviceWorkerSource, /const MANIFEST_URL = "\/manifest\.webmanifest"/);
+});
+
+test("BigPix keeps installation icons separate from its horizontal signature", () => {
+  const legacyLogo = "https://assets.example.test/logo/123-bigpix-512x512.png";
+  const settings = {
+    logoUrl: legacyLogo,
+    icon192Url: "/icons/bigpix-blue-192.png",
+    icon512Url: "/icons/bigpix-blue-512.png",
+    faviconUrl: "/icons/bigpix-blue-favicon.png",
+  };
+  const identity = resolvePwaIdentity(settings);
+  assert.equal(identity.logoUrl, "/pwa/bigpix-blue-logo.png");
+  assert.equal(identity.icon192Url, settings.icon192Url);
+  assert.equal(identity.icon512Url, settings.icon512Url);
+  assert.equal(identity.faviconUrl, settings.faviconUrl);
+  assert.equal(parseVisualSnapshot(JSON.stringify(settings), identity).logoUrl, identity.logoUrl);
+  assert.equal(resolvePwaIdentity({ ...settings, logoUrl: settings.icon512Url + "?v=2" }).logoUrl, identity.logoUrl);
+  assert.equal(resolvePwaIdentity({ ...settings, logoUrl: "/pwa/horizontal.webp" }).logoUrl, "/pwa/horizontal.webp");
 });
 
 test("the first frame and root metadata do not read operational settings", () => {

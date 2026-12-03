@@ -1,9 +1,26 @@
 import type { AppSettings } from "@/lib/app-settings";
 
+const approvedLogo = "/pwa/bigpix-blue-logo.png";
+
+function assetPath(src: string) {
+  try {
+    return new URL(src, "https://pwa.app-bigpix.com").pathname.toLowerCase();
+  } catch {
+    return "";
+  }
+}
+
+function resolveBrandLogo(logo: string, icon192: string, icon512: string) {
+  const path = logo.trim() ? assetPath(logo) : "";
+  const isInstallIcon = path === assetPath(icon192) || path === assetPath(icon512) ||
+    /(?:^|[-/])bigpix-(?:icon-|blue-)?(?:192|512)(?:x(?:192|512))?[.](?:png|webp|ico)$/.test(path);
+  return path && !isInstallIcon ? logo : approvedLogo;
+}
+
 export function resolvePwaIdentity(settings: AppSettings) {
   return {
     appName: settings.appName,
-    logoUrl: settings.logoUrl || "/pwa/bigpix-blue-logo.png",
+    logoUrl: resolveBrandLogo(settings.logoUrl, settings.icon192Url, settings.icon512Url),
     icon192Url: settings.icon192Url || "/icons/bigpix-blue-192.png",
     icon512Url: settings.icon512Url || "/icons/bigpix-blue-512.png",
     faviconUrl: settings.faviconUrl || "/icons/bigpix-blue-favicon.png",
@@ -43,9 +60,11 @@ export function parseVisualSnapshot(raw: string | null, fallback: VisualIdentity
   try {
     const snapshot = JSON.parse(raw ?? "null");
     if (!snapshot || typeof snapshot !== "object") return fallback;
-    return Object.fromEntries(Object.entries(fallback).map(([key, value]) => [
+    const identity = Object.fromEntries(Object.entries(fallback).map(([key, value]) => [
       key, typeof snapshot[key] === "string" && snapshot[key].length <= 4096 ? snapshot[key] : value,
     ])) as VisualIdentity;
+    identity.logoUrl = resolveBrandLogo(identity.logoUrl, identity.icon192Url, identity.icon512Url);
+    return identity;
   } catch {
     return fallback;
   }
