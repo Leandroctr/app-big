@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import sharp from "sharp";
+import { bigPixInstallIcons, getPwaInstallIcons } from "../lib/pwa-install-icons.ts";
 import { completeVipActivation, getCommercialDestination, getLaunchPhase, getVipWindow } from "../lib/splash-launcher.ts";
 import {
   detectInstallPlatform,
@@ -329,4 +330,71 @@ test("BigPix handles administrative callbacks before launcher or OneSignal work"
   const skip = oneSignalInitializerSource.indexOf(guard);
   assert.ok(skip >= 0 && skip < oneSignalInitializerSource.indexOf("window.__ONESIGNAL_INITED__ = true"));
   assert.ok(skip < oneSignalInitializerSource.indexOf("OneSignal.init({"));
+});
+
+test("BigPix delivers one versioned set from current settings and the known prerendered aliases", () => {
+  const origin = "https://pwa.app-bigpix.com";
+  const tenant = "pwa.app-bigpix.com";
+  const storage = "https://myivwdbnpbuooncehwds.supabase.co/storage/v1/object/public/app-assets";
+  const expected = {
+    icon192: bigPixInstallIcons.icon192,
+    icon512: bigPixInstallIcons.icon512,
+    favicon: bigPixInstallIcons.favicon,
+    apple: { href: bigPixInstallIcons.apple, sizes: "180x180" },
+  };
+  assert.deepEqual(getPwaInstallIcons({
+    tenantDomain: tenant,
+    icon192Url: origin + "/icons/bigpix-blue-192.png",
+    icon512Url: origin + "/icons/bigpix-blue-512.png",
+    faviconUrl: origin + "/icons/bigpix-blue-favicon.png",
+  }), expected);
+  assert.deepEqual(getPwaInstallIcons({
+    tenantDomain: tenant,
+    icon192Url: storage + "/icon192/1783369725829-776f71a5-6163-493e-9a90-32531b303e55-android-chrome-192x192.png",
+    icon512Url: "/icons/bigpix-icon-512.png",
+    faviconUrl: storage + "/favicon/1783369720664-b01fb403-2b71-4bfe-8e3a-120fab3caf40-favicon-32x32.png",
+  }), expected);
+  assert.deepEqual(getPwaInstallIcons({
+    tenantDomain: tenant, icon192Url: "", icon512Url: "", faviconUrl: "",
+  }), expected);
+  const custom = { icon192Url: "/custom-192.png", icon512Url: "/custom-512.png", faviconUrl: "/custom-favicon.png" };
+  for (const tenantDomain of [tenant, "pwa.example.test"]) {
+    assert.deepEqual(getPwaInstallIcons({ tenantDomain, ...custom }), {
+      icon192: custom.icon192Url, icon512: custom.icon512Url, favicon: custom.faviconUrl,
+      apple: { href: custom.icon192Url, sizes: "192x192" },
+    });
+  }
+  assert.equal((layoutSource.match(/rel="apple-touch-icon"/g) ?? []).length, 1);
+  assert.doesNotMatch(layoutSource, /\bapple:\s*\{/);
+});
+
+test("BigPix installation icons ship the approved opaque PNGs and a 180px Apple derivative", async () => {
+  for (const [file, approved, size] of [
+    [bigPixInstallIcons.icon192, "/icons/bigpix-blue-192.png", 192],
+    [bigPixInstallIcons.icon512, "/icons/bigpix-blue-512.png", 512],
+    [bigPixInstallIcons.favicon, "/icons/bigpix-blue-favicon.png", 32],
+    [bigPixInstallIcons.apple, "/apple-touch-icon.png", 180],
+  ]) {
+    const bytes = readFileSync("public" + file);
+    assert.deepEqual(bytes, readFileSync("public" + approved));
+    const image = sharp(bytes);
+    const { width, height, format } = await image.metadata();
+    assert.deepEqual([width, height, format], [size, size, "png"]);
+    assert.ok((await image.stats()).isOpaque);
+  }
+  const approved = readFileSync("public" + bigPixInstallIcons.icon512);
+  const derived = await sharp(approved).resize(180, 180, { kernel: "lanczos3" }).removeAlpha().raw().toBuffer();
+  assert.deepEqual(await sharp("public" + bigPixInstallIcons.apple).raw().toBuffer(), derived);
+  const ico = readFileSync("public/favicon.ico");
+  assert.equal(ico.readUInt32LE(0), 65536);
+  assert.equal(ico.readUInt16LE(4), 3);
+  for (const [index, size] of [16, 32, 48].entries()) {
+    const offset = 6 + index * 16;
+    assert.equal(ico[offset], size);
+    assert.equal(ico[offset + 1], size);
+    const start = ico.readUInt32LE(offset + 12);
+    const length = ico.readUInt32LE(offset + 8);
+    const frame = ico.subarray(start, start + length);
+    assert.equal((await sharp(frame).metadata()).width, size);
+  }
 });

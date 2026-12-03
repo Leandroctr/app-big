@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { getAppSettings } from "@/lib/app-settings.server";
+import { getPwaInstallIcons } from "@/lib/pwa-install-icons";
 
 export const dynamic = "force-dynamic";
 
@@ -12,8 +13,7 @@ function getMimeType(url: string): string {
 export default async function manifest(): Promise<MetadataRoute.Manifest> {
   const settings = await getAppSettings();
 
-  const icon192Src = settings.icon192Url || "/icons/bigpix-blue-192.png";
-  const icon512Src = settings.icon512Url || "/icons/bigpix-blue-512.png";
+  const { icon192: icon192Src, icon512: icon512Src } = getPwaInstallIcons(settings);
 
   return {
     name: settings.appName,
