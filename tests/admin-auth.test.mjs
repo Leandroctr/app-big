@@ -351,5 +351,7 @@ test("admin invitation activation validates identity, scrubs tokens, and preserv
 test("BigPix super_admin link remains role-gated", () => {
   const source = read("app/admin/page.tsx");
   assert.match(source, /currentAdmin\.role === "super_admin"/);
-  assert.match(source, /href="\/admin\/administradores"/);
+  assert.match(source, /superAdmin=\{superAdmin\}/);
+  const shell = read("components/admin-shell.tsx");
+  assert.match(shell, /superAdmin \? <Link href="\/admin\/administradores"/);
 });

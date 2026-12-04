@@ -1,10 +1,8 @@
-import { extractHostname } from "@/lib/app-settings";
 import { redirect } from "next/navigation";
 import {
   getAdminPendingMfaForTenant,
   isAdminMfaAssuranceSatisfied,
 } from "@/lib/admin-identity.server";
-import { appConfig } from "@/lib/app-config";
 import { createSupabaseSessionClient } from "@/lib/supabase/admin-session";
 import { MfaForm } from "./mfa-form";
 
@@ -42,38 +40,22 @@ export default async function AdminMfaPage() {
   }));
 
   return (
-    <main
-      className="grid min-h-dvh place-items-center px-5 py-8 text-slate-950"
-      style={{ backgroundColor: extractHostname(appConfig.publicUrl) === "pwa.app-bigpix.com" ? "#F0F4FA" : appConfig.backgroundColor }}
-    >
-      <section className="w-full max-w-md">
-        <div className="mb-8">
-          <p className="text-sm font-semibold text-slate-500">
-            {appConfig.shortName}
-          </p>
-          <h1 className="mt-1 text-2xl font-black tracking-normal">
-            Verificacao em duas etapas
-          </h1>
-        </div>
+    <div className="auth-body grid gap-5">
+      {hasMfaStateError ? (
+        <p className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-800">
+          Nao foi possivel verificar o MFA. Saia e tente novamente.
+        </p>
+      ) : verifiedFactors.length > 0 ? (
+        <MfaForm mode="challenge" verifiedFactors={verifiedFactors} />
+      ) : (
+        <MfaForm mode="enrollment" />
+      )}
 
-        <div className="grid gap-5 rounded-lg bg-white p-5 shadow-sm">
-          {hasMfaStateError ? (
-            <p className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-800">
-              Nao foi possivel verificar o MFA. Saia e tente novamente.
-            </p>
-          ) : verifiedFactors.length > 0 ? (
-            <MfaForm mode="challenge" verifiedFactors={verifiedFactors} />
-          ) : (
-            <MfaForm mode="enrollment" />
-          )}
-
-          <form action="/api/admin/logout" method="post">
-            <button className="text-sm font-bold text-slate-600" type="submit">
-              Sair
-            </button>
-          </form>
-        </div>
-      </section>
-    </main>
+      <form action="/api/admin/logout" method="post">
+        <button className="text-sm font-bold text-slate-600" type="submit">
+          Sair
+        </button>
+      </form>
+    </div>
   );
 }

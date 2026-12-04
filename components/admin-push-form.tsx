@@ -1,6 +1,7 @@
-"use client";
+﻿"use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { AdminBrand, type AdminIdentity } from "@/components/admin-brand";
 import { appConfig } from "@/lib/app-config";
 
 type SendStatus = {
@@ -14,12 +15,27 @@ type SendResult = {
   targetCount?: number;
 };
 
-export function AdminPushForm() {
+export function AdminPushForm({ brand, estimate }: { brand: AdminIdentity; estimate: number | null }) {
   const [status, setStatus] = useState<SendStatus>({
     type: "idle",
     message: "",
   });
   const [isSending, setIsSending] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [pending, setPending] = useState<{ data: FormData; target: "test" | "all" } | null>(null);
+
+  function confirmSend(data: FormData, target: "test" | "all") {
+    setPending({ data, target });
+    dialog.current?.showModal();
+  }
+
+  function acceptSend() {
+    if (!pending || isSending) return;
+    const { data, target } = pending;
+    setPending(null);
+    dialog.current?.close();
+    void sendPush(data, target);
+  }
 
   async function sendPush(formData: FormData, targetType: "test" | "all") {
     const title = String(formData.get("title") || "").trim();
@@ -52,14 +68,14 @@ export function AdminPushForm() {
       });
 
       const result = (await response.json().catch(() => null)) as SendResult | null;
-      const recipientCount = result?.recipients || result?.targetCount || 0;
+      const recipientCount = result?.recipients ?? result?.targetCount;
 
       setStatus({
         type: response.ok ? "success" : "error",
         message:
           result?.error ||
           (response.ok
-            ? `Push enviado para ${recipientCount} inscrito(s).`
+            ? recipientCount === undefined ? "Envio confirmado. Total de destinatários indisponível." : `Push enviado para ${recipientCount} inscrito(s).`
             : "Falha ao enviar push."),
       });
     } catch {
@@ -73,7 +89,13 @@ export function AdminPushForm() {
   }
 
   return (
-    <form className="grid gap-4">
+    <>
+    <form className="grid gap-4 input-divider" onSubmit={(event) => {
+      event.preventDefault();
+      const submitter = (event.nativeEvent as SubmitEvent).submitter;
+      const target = submitter?.getAttribute("value") === "all" ? "all" : "test";
+      confirmSend(new FormData(event.currentTarget), target);
+    }}>
       <label className="grid gap-2 text-sm font-semibold text-slate-700">
         Titulo
         <input
@@ -109,16 +131,15 @@ export function AdminPushForm() {
         <button
           className="min-h-12 rounded-lg border border-slate-300 bg-white px-4 text-sm font-bold text-slate-900 disabled:cursor-not-allowed disabled:opacity-60"
           disabled={isSending}
-          formAction={(formData) => void sendPush(formData, "test")}
+          value="test"
           type="submit"
         >
           {isSending ? "Enviando..." : "Enviar teste"}
         </button>
         <button
-          className="min-h-12 rounded-lg px-4 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-60"
+          className="primary min-h-12 rounded-lg px-4 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-60"
           disabled={isSending}
-          formAction={(formData) => void sendPush(formData, "all")}
-          style={{ backgroundColor: appConfig.themeColor }}
+          value="all"
           type="submit"
         >
           {isSending ? "Enviando..." : "Enviar para todos"}
@@ -137,5 +158,22 @@ export function AdminPushForm() {
         </p>
       ) : null}
     </form>
+    <dialog ref={dialog} aria-labelledby="confirm-push-title" onClose={() => setPending(null)}>
+      <div className="card-heading"><AdminBrand {...brand} /></div>
+      <h2 id="confirm-push-title">Confirmar envio</h2>
+      {pending ? (
+        <>
+          <p>{pending.target === "test" ? "Enviar notificação de teste" : "Enviar campanha de notificações"} para {brand.name}.</p>
+          <p>Campanha: {String(pending.data.get("title") || "").trim()}</p>
+          <p>Destinatários estimados: {estimate === null ? "indisponível" : new Intl.NumberFormat("pt-BR").format(Math.min(estimate, pending.target === "test" ? 1 : 10000))}.</p>
+          <p>A estimativa usa registros com permissão concedida. O total final é calculado no envio.</p>
+        </>
+      ) : null}
+      <div className="flex flex-wrap gap-3">
+        <button type="button" className="primary" onClick={acceptSend}>Confirmar envio</button>
+        <button type="button" className="subtle-link" onClick={() => dialog.current?.close()}>Cancelar</button>
+      </div>
+    </dialog>
+    </>
   );
 }
