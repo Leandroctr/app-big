@@ -6,6 +6,8 @@ import { logServerWarn, logServerError } from "@/lib/logger/server";
 
 export const dynamic = "force-dynamic";
 
+const settingsOptions = { headers: { "Cache-Control": "no-store" } };
+
 export async function GET() {
   const supabase = createSupabaseAdminClient();
   const hostname = extractHostname(appConfig.publicUrl);
@@ -17,7 +19,7 @@ export async function GET() {
       ok: true,
       source: "env",
       settings: getFallbackAppSettings(),
-    });
+    }, settingsOptions);
   }
 
   const { data, error } = await supabase
@@ -35,7 +37,7 @@ export async function GET() {
       ok: true,
       source: "env",
       settings: getFallbackAppSettings(),
-    });
+    }, settingsOptions);
   }
 
   const source = data ? "database" : "env";
@@ -45,5 +47,5 @@ export async function GET() {
     ok: true,
     source,
     settings,
-  });
+  }, settingsOptions);
 }
