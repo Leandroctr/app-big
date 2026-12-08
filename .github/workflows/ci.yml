@@ -77,6 +77,9 @@ jobs:
       - name: CI security policy
         run: npm run test:ci-security
 
+      - name: GA4 aggregate reports
+        run: node --experimental-strip-types --test tests/admin-ga4.test.mjs
+
       - name: npm audit policy
         shell: bash
         run: |

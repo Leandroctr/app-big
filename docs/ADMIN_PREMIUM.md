@@ -102,6 +102,31 @@ Validação local com dados sintéticos. Chrome confirmou estoque de 1.248, 48 e
 
 O gráfico diário do Supabase executou 30 consultas com até seis simultâneas a cada abertura do dashboard. No fixture em loopback, os cinco intervalos entre a primeira consulta e a última resposta após o aquecimento foram 62, 48, 44, 40 e 30 ms, mediana de 44 ms. A medição cobre a app com o fixture e não inclui latência de um banco remoto. O gráfico mantém a implementação anterior.
 
+## Sprint 08 — Relatórios GA4 no Analytics
+
+O Analytics consulta a Google Analytics Data API para hoje, últimos sete ou últimos 30 dias, incluindo hoje e usando o fuso da propriedade. O escopo exige tenant, ID numérico da propriedade, ID numérico do stream Web, hostname da landing e caminho raiz. Visualizações e cliques contam os eventos consentidos `page_view` e `install_click`; usuários ativos e sessões seguem a definição do GA4. Cliques indicam intenção, inclusive quando o CTA abre instruções. A leitura não confirma instalações nem mede jogadores cadastrados ou todos os visitantes. [Schema da Data API](https://developers.google.com/analytics/devguides/reporting/data/v1/api-schema)
+
+Configure somente no servidor autorizado para a marca:
+
+| Variável | Valor esperado no piloto |
+| --- | --- |
+| `GA4_ADMIN_TENANT_DOMAIN` | `pwa.app-bigpix.com`, igual à origem do deployment PWA e ao tenant autorizado |
+| `GA4_ADMIN_LANDING_HOST` | `apkbig.online` |
+| `GA4_ADMIN_PROPERTY_ID` | ID numérico da propriedade exclusiva da landing |
+| `GA4_ADMIN_STREAM_ID` | ID numérico do stream Web desse domínio |
+| `GA4_ADMIN_TIME_ZONE` | Fuso igual ao da propriedade, padrão `America/Sao_Paulo` |
+| `GA4_ADMIN_SERVICE_ACCOUNT_JSON` | JSON da identidade de serviço com `type`, `client_email` e `private_key`, em segredo server-side |
+| `GA4_ADMIN_ATTRIBUTION` | Opcional. JSON com listas `sources`, `media` e `campaigns` aprovadas, por exemplo `{"sources":["newsletter"],"media":["email"],"campaigns":["instalacao"]}` |
+| `GA4_ADMIN_INSTALL_KEY_EVENT_SINCE` | Opcional. Primeira data `AAAA-MM-DD` comprovadamente coberta pelo evento-chave `install_click` |
+
+Habilite a Data API no projeto Google Cloud já autorizado. Conceda à identidade de serviço apenas Viewer na propriedade da marca correspondente. A troca OAuth usa `analytics.readonly`. O cliente não recebe a credencial, token ou ID da propriedade; a URL da área aceita apenas os períodos predefinidos. O recurso continua indisponível enquanto a configuração ou o acesso estiverem ausentes. [Data API](https://developers.google.com/analytics/devguides/reporting/data/v1/quickstart) · [Permissões GA4](https://support.google.com/analytics/answer/9305587?hl=pt-BR)
+
+A taxa usa `sessionKeyEventRate:install_click` da própria API e só aparece quando todo o período estiver coberto pelo evento-chave e a contagem de sessões da consulta de taxa coincidir com a do resumo no mesmo escopo. A evolução lista os dias com eventos retornados. Origem/mídia e campanhas manuais mostram até dez linhas de valores reconhecidos, e a distribuição usa as categorias de dispositivo previstas. As decomposições mostram sessões dentro de cada grupo. Mantenha a soma distinta das sessões totais do período.
+
+Uma leitura em lote cobre o resumo, a evolução, a atribuição e os dispositivos. Há uma consulta opcional para o evento-chave, dentro do mesmo timeout de 3,5 segundos. O cache em memória guarda agregados por tenant, propriedade, stream e intervalo durante cinco minutos, e respostas indisponíveis durante 30 segundos. Relatórios inválidos, amostrados, sujeitos a limiar ou com perda declarada ficam indisponíveis no respectivo recorte. Os dados recentes podem mudar com o processamento do GA4. [Leitura em lote](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/batchRunReports) · [Atualização dos dados](https://developers.google.com/analytics/devguides/reporting/data/v1/reporting-data-expectations)
+
+O piloto local usa identidade e respostas sintéticas. Os 191 testes locais passaram, incluindo oito cenários da Data API. No Chrome, uma sessão AAL1 foi bloqueada, e a sessão AAL2 exibiu os três períodos, as decomposições, a taxa oficial simulada e o card OneSignal. O navegador não fez chamadas externas no ensaio. A homologação real depende de autorização para configurar a propriedade, o stream e a identidade de serviço e de confirmar a chegada dos eventos da landing. O commit `2a168d4ec08f97286cb66a49b47fb88f3483e283` da landing permanece preservado no seu checkout.
+
 ### Consolidação local — Sprint 06.1
 
 O App ID público dos settings de `pwa.app-bigpix.com` coincidiu com o App ID Web Push na CSP do deploy. A chave existente permanece no runtime de Production da Vercel. A App API Key documentada pelo OneSignal tem escopo de aplicativo, com operações de leitura e escrita. A lista de IPs restringe a origem das chamadas. O mecanismo documentado não oferece uma credencial temporária com permissão exclusiva de leitura agregada, portanto nenhuma chave foi criada. [Keys & IDs](https://documentation.onesignal.com/docs/en/keys-and-ids) · [Create API key](https://documentation.onesignal.com/reference/create-api-key)

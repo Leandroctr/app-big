@@ -2,10 +2,12 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AdminAppPreview } from "@/components/admin-app-preview";
+import { AdminGa4Report } from "@/components/admin-ga4-report";
 import { AdminPushChart } from "@/components/admin-push-chart";
 import { AdminPushForm } from "@/components/admin-push-form";
 import { AdminShell } from "@/components/admin-shell";
 import { getAdminBrand } from "@/lib/admin-brand.server";
+import { getGa4Period } from "@/lib/admin-ga4.server";
 import { requireTenantAccess } from "@/lib/admin-identity.server";
 import {
   getOneSignalCampaignReports,
@@ -71,11 +73,11 @@ async function OneSignalStock({ config }: { config: OneSignalMetricsConfig }) {
   return <StockValue stock={await getOneSignalStock(config)} />;
 }
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ view?: string; period?: string | string[] }> }) {
   const currentAdmin = await requireTenantAccess();
   if (!currentAdmin) redirect("/admin/login");
 
-  const { view } = await searchParams;
+  const { view, period } = await searchParams;
   const superAdmin = currentAdmin.role === "super_admin";
   const settings = await getAppSettings();
   const oneSignalConfig = {
@@ -111,11 +113,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <p>Novas inscrições, reativações, desativações e série histórica do estoque: indisponíveis.</p>
             <Link className="subtle-link" href="/admin?view=notifications">Entregas, cliques e CTR por campanha →</Link>
           </article>
-          <article className="card">
-            <h2>Landings e aquisição</h2>
-            <p>Aguardando integrações autorizadas de Analytics e mídia.</p>
-            <ul><li>Acessos e origem dos acessos</li><li>Cliques em instalar e taxa de clique</li><li>Campanhas publicitárias</li></ul>
-          </article>
+          <AdminGa4Report context={{ tenant: settings.tenantDomain, publicUrl: appConfig.publicUrl }} period={getGa4Period(period)} />
         </div>
       </AdminShell>
     );
