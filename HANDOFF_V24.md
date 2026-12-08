@@ -36,3 +36,12 @@ O responsável avaliou o Admin Premium C2/C3 e aprovou definitivamente a identid
 - Pendências operacionais: `test:auth:real`, `test:push-subscriptions:real` e homologação autenticada.
 - Etapas futuras: indicadores agregados OneSignal, Google Analytics 4, Google Ads condicionado à elegibilidade, busca, seletor de marcas e visualização da trilha de auditoria.
 - A exclusão do Supabase Analytics staging permanece condicionada a autorização específica. O coletor próprio continua suspenso.
+
+## Conclusão da homologação — Sprint 04.2
+
+- `test:auth:real` passou 33/33 sem skips. O caso de payload inválido retornou HTTP 400 com configuração sintética do OneSignal. O HTTP 503 anterior vinha da ausência de configuração no ensaio. O transporte externo foi bloqueado no processo de teste.
+- `test:push-subscriptions:real` passou 13/13 sem skips na Sprint 04.1 sobre o mesmo baseline do staging. A Sprint 04.2 preservou esse resultado e não alterou código ou schema.
+- A homologação usou os tenants sintéticos do `pwa-analytics-staging`. A migration `20261208144339_admin_premium_sprint04_isolated_baseline`, o procedimento de limpeza e as evidências estão em `docs/ADMIN_PREMIUM.md`.
+- A rodada no Chrome confirmou ativação, dashboard e identidade dos dois tenants, indicadores do banco sintético, indisponibilidade sob falha controlada, persistência dos temas e confirmação de push com transporte bloqueado.
+- O `vercel.json` desabilita o deploy automático exclusivamente para `feat/v24-admin-premium`. A leitura local da regra confirma que `main` e demais branches ficam fora do bloqueio. A confirmação efetiva na Vercel depende do primeiro push autorizado.
+- A liberação definitiva da V2.3 continua como condição para publicação. O coletor próprio permanece suspenso.

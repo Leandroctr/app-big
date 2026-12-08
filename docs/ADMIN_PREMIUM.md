@@ -60,3 +60,30 @@ O segundo comando usa o build local já gerado. A fixture, os scripts auxiliares
 - `test:auth:real` ficou em skip e depende de Supabase de homologação autorizado.
 - `test:push-subscriptions:real` ficou em skip e depende de Supabase de homologação autorizado.
 - A aprovação visual, a homologação autenticada e a eventual declaração formal CETEC são etapas distintas.
+
+## Sprint 04.1 — Ensaio no staging
+
+O projeto `pwa-analytics-staging` recebeu os objetos do baseline do Admin Premium em uma migration aditiva. O schema `telemetry`, as migrations anteriores e o SSL Enforcement foram preservados. O ensaio usou dois tenants sintéticos e manteve as credenciais do staging apenas no processo local.
+
+- `test:push-subscriptions:real`: 13 cenários aprovados, incluindo isolamento entre tenants, rate limit e restrições de escrita.
+- `test:auth:real`: 32 cenários aprovados e um falhou, sem skips. Passaram MFA/AAL2, recuperação no Supabase Auth, permissões, revogação, upload e encerramento de sessão. O teste da API de push esperava HTTP 400 para payload inválido e recebeu HTTP 503 porque a chave OneSignal estava ausente no ambiente de ensaio.
+- A homologação autenticada em navegador permanece aberta para ativação, dashboard com dados reais de staging, identidade, indisponibilidade e confirmação de push. O ensaio não disparou notificações nem enviou e-mails a usuários reais.
+- Após o ensaio, o staging registrou zero contas Auth, administradores, concessões, inscrições, campanhas e objetos Storage. Os registros de auditoria foram preservados.
+- O `vercel.json` prepara `git.deploymentEnabled` exclusivamente para `feat/v24-admin-premium`. O escopo foi verificado localmente. A aplicação da regra pela integração Git será observável somente após o primeiro push autorizado.
+
+### Migration e limpeza do staging
+
+A revisão `20261208144339_admin_premium_sprint04_isolated_baseline` foi aplicada somente no ref `uioqwtbhwctajejysfvw`. Ela deriva do `supabase/schema.sql` no commit `b706952243f966ff211e194d7b35f09a717823c5`. O provisionamento criou as tabelas administrativas, settings e push em `public`, o schema `cetec_security`, os RPCs de rate limit, os controles de acesso e o bucket `app-assets`. O SQL aplicado conserva RLS e grants do baseline e omite a remoção de policies legadas, a substituição de RPCs e a atualização de um bucket preexistente. A execução pressupôs que esses objetos ainda não existiam.
+
+Na limpeza de uma rodada, encerre o processo local, revogue as sessões de teste, remova os usuários Auth e administrativos criados e confira as concessões dependentes. Remova pelo Storage API os objetos da rodada e limpe inscrições, campanhas e contadores criados pelo ensaio usando as referências sintéticas. Preserve a trilha append-only. Os tenants `premium-a.invalid` e `premium-b.invalid` podem permanecer como configuração de homologação. Mantenha as chaves já existentes do staging em memória durante a rodada e descarte o ambiente do processo ao encerrar.
+
+Para reconstruir o ambiente do Admin em um staging descartável autorizado, confirme a ausência de colisões com os objetos acima antes do provisionamento aditivo. Uma futura retirada do baseline nesse projeto exige revisão específica das dependências, das evidências a preservar e dos objetos criados por essa migration. Preserve `telemetry`, o histórico de migrations, o procedimento de recuperação do coletor suspenso e SSL Enforcement.
+
+### Evidências finais da Sprint 04.2
+
+- A suíte real de autenticação passou 33/33, sem skips. O payload inválido de push retornou HTTP 400 após fornecer configuração sintética. O caso anterior de HTTP 503 foi reproduzido sem chave de provedor na Sprint 04.1. A lógica da aplicação permaneceu na revisão aprovada. Mantém-se a evidência da Sprint 04.1 de 13/13 na suíte real de inscrições.
+- O Chrome completou a ativação por callback de link administrativo, definição de senha, login e MFA/AAL2 nos dois tenants. O dashboard de A exibiu um registro e a campanha de A. O de B exibiu dois registros nos quatro indicadores, a campanha de B e o logo desse tenant carregado pelo Storage. O histórico de uma marca ficou fora da outra.
+- A verificação autenticada mostrou as inscrições Web Push ativas como indisponíveis sem integração agregada. Uma falha controlada nas leituras de campanhas e inscrições exibiu indisponibilidade nos indicadores, no gráfico e no histórico. Os temas claro e escuro persistiram após recarregar a página.
+- O diálogo de confirmação apresentou a marca e a estimativa do tenant. Confirmar gerou uma requisição local. A regra do processo de ensaio bloqueou o destino OneSignal antes da conexão, e a interface apresentou a falha HTTP 502 da API. Nenhuma notificação saiu do processo de homologação.
+- A conferência pós-ensaio registrou zero usuários Auth, sessões, administradores, concessões, inscrições, campanhas e objetos de Storage. Foram preservados os registros append-only e as 23 relações de `telemetry`. O SSL Enforcement permaneceu ativo. Os dois contadores de login por IP seguem a expiração normal de 15 minutos.
+- A regra exata de deploy foi conferida contra `main`, outra feature e nomes semelhantes à branch V2.4. O mecanismo documentado consulta a configuração do commit enviado, portanto o primeiro push deve incluir `vercel.json`. A confirmação pela Vercel continua pendente do push autorizado.
