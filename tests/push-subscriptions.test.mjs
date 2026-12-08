@@ -82,6 +82,12 @@ test("existing tenant filters remain present in panel and push send", () => {
   const panel = readFileSync("app/admin/page.tsx", "utf8");
   const send = readFileSync("app/api/push/send/route.ts", "utf8");
 
-  assert.match(panel, /\.eq\("tenant_domain", settings\.tenantDomain\)/);
+  const overview = readFileSync("lib/admin-push-overview.server.ts", "utf8");
+  assert.match(panel, /requireTenantAccess\(\)/);
+  assert.match(panel, /getAdminPushOverview\(settings\.tenantDomain,/);
+  for (const table of ["push_subscriptions", "push_campaigns"]) {
+    const query = overview.split(`.from("${table}")`)[1];
+    assert.match(query?.split(";")[0] ?? "", /\.eq\("tenant_domain", tenant\)/);
+  }
   assert.match(send, /\.eq\("tenant_domain", settings\.tenantDomain\)/);
 });

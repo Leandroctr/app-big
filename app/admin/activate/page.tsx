@@ -1,6 +1,5 @@
 "use client";
 
-import { extractHostname } from "@/lib/app-settings";
 import type { FormEvent } from "react";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -9,7 +8,6 @@ import {
   ADMIN_ACTIVATION_PATH,
   parseAdminInviteCallback,
 } from "@/lib/admin-invite";
-import { appConfig } from "@/lib/app-config";
 import { checkPasswordPolicy } from "@/lib/password-policy";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
@@ -225,97 +223,80 @@ export default function AdminActivationPage() {
   }
 
   return (
-    <main
-      className="grid min-h-dvh place-items-center px-5 py-8 text-slate-950"
-      style={{ backgroundColor: extractHostname(appConfig.publicUrl) === "pwa.app-bigpix.com" ? "#F0F4FA" : appConfig.backgroundColor }}
-    >
-      <section className="w-full max-w-sm">
-        <div className="mb-8">
-          <p className="text-sm font-semibold text-slate-500">
-            {appConfig.shortName}
-          </p>
-          <h1 className="mt-1 text-2xl font-black tracking-normal">
-            Ativar acesso administrativo
-          </h1>
-        </div>
+    <div className="auth-body grid gap-4">
+      {status === "loading" ? (
+        <p className="text-sm font-medium text-slate-600">
+          Validando o convite...
+        </p>
+      ) : null}
 
-        <div className="grid gap-4 rounded-lg bg-white p-5 shadow-sm">
-          {status === "loading" ? (
-            <p className="text-sm font-medium text-slate-600">
-              Validando o convite...
+      {status === "invalid" ? (
+        <>
+          <p className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-800">
+            {errorMessage}
+          </p>
+          <a className="text-sm font-bold text-slate-700" href="/admin/login">
+            Voltar ao login
+          </a>
+        </>
+      ) : null}
+
+      {status === "ready" || status === "submitting" ? (
+        <form className="grid gap-4" onSubmit={handleSubmit}>
+          {email ? (
+            <p className="text-sm text-slate-500">
+              Conta: <span className="font-semibold text-slate-700">{email}</span>
             </p>
           ) : null}
 
-          {status === "invalid" ? (
-            <>
-              <p className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-800">
-                {errorMessage}
-              </p>
-              <a className="text-sm font-bold text-slate-700" href="/admin/login">
-                Voltar ao login
-              </a>
-            </>
+          <label className="grid gap-2 text-sm font-semibold text-slate-700">
+            Criar senha
+            <input
+              autoComplete="new-password"
+              className="min-h-12 rounded-lg border border-slate-200 px-3 text-base font-normal outline-none focus:border-slate-400"
+              disabled={status === "submitting"}
+              minLength={12}
+              onChange={(event) => setPassword(event.target.value)}
+              required
+              type="password"
+              value={password}
+            />
+          </label>
+
+          <label className="grid gap-2 text-sm font-semibold text-slate-700">
+            Confirmar senha
+            <input
+              autoComplete="new-password"
+              className="min-h-12 rounded-lg border border-slate-200 px-3 text-base font-normal outline-none focus:border-slate-400"
+              disabled={status === "submitting"}
+              minLength={12}
+              onChange={(event) => setConfirmPassword(event.target.value)}
+              required
+              type="password"
+              value={confirmPassword}
+            />
+          </label>
+
+          <p className="text-xs font-normal text-slate-500">
+            Minimo 12 caracteres. No primeiro login, o autenticador TOTP sera
+            obrigatorio antes de qualquer acesso administrativo.
+          </p>
+
+          <button
+            className="primary min-h-12 rounded-lg px-4 text-base font-bold text-white disabled:cursor-not-allowed disabled:opacity-60"
+            disabled={status === "submitting"}
+            type="submit"
+          >
+            {status === "submitting" ? "Ativando..." : "Definir senha"}
+          </button>
+
+          {errorMessage ? (
+            <p className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-800">
+              {errorMessage}
+            </p>
           ) : null}
-
-          {status === "ready" || status === "submitting" ? (
-            <form className="grid gap-4" onSubmit={handleSubmit}>
-              {email ? (
-                <p className="text-sm text-slate-500">
-                  Conta: <span className="font-semibold text-slate-700">{email}</span>
-                </p>
-              ) : null}
-
-              <label className="grid gap-2 text-sm font-semibold text-slate-700">
-                Criar senha
-                <input
-                  autoComplete="new-password"
-                  className="min-h-12 rounded-lg border border-slate-200 px-3 text-base font-normal outline-none focus:border-slate-400"
-                  disabled={status === "submitting"}
-                  minLength={12}
-                  onChange={(event) => setPassword(event.target.value)}
-                  required
-                  type="password"
-                  value={password}
-                />
-              </label>
-
-              <label className="grid gap-2 text-sm font-semibold text-slate-700">
-                Confirmar senha
-                <input
-                  autoComplete="new-password"
-                  className="min-h-12 rounded-lg border border-slate-200 px-3 text-base font-normal outline-none focus:border-slate-400"
-                  disabled={status === "submitting"}
-                  minLength={12}
-                  onChange={(event) => setConfirmPassword(event.target.value)}
-                  required
-                  type="password"
-                  value={confirmPassword}
-                />
-              </label>
-
-              <p className="text-xs font-normal text-slate-500">
-                Minimo 12 caracteres. No primeiro login, o autenticador TOTP sera
-                obrigatorio antes de qualquer acesso administrativo.
-              </p>
-
-              <button
-                className="min-h-12 rounded-lg px-4 text-base font-bold text-white disabled:cursor-not-allowed disabled:opacity-60"
-                disabled={status === "submitting"}
-                style={{ backgroundColor: appConfig.themeColor }}
-                type="submit"
-              >
-                {status === "submitting" ? "Ativando..." : "Definir senha"}
-              </button>
-
-              {errorMessage ? (
-                <p className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-800">
-                  {errorMessage}
-                </p>
-              ) : null}
-            </form>
-          ) : null}
-        </div>
-      </section>
-    </main>
+        </form>
+      ) : null}
+    </div>
   );
 }
