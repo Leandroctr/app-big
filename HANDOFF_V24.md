@@ -45,3 +45,9 @@ O responsável avaliou o Admin Premium C2/C3 e aprovou definitivamente a identid
 - A rodada no Chrome confirmou ativação, dashboard e identidade dos dois tenants, indicadores do banco sintético, indisponibilidade sob falha controlada, persistência dos temas e confirmação de push com transporte bloqueado.
 - O `vercel.json` desabilita o deploy automático exclusivamente para `feat/v24-admin-premium`. A leitura local da regra confirma que `main` e demais branches ficam fora do bloqueio. A confirmação efetiva na Vercel depende do primeiro push autorizado.
 - A liberação definitiva da V2.3 continua como condição para publicação. O coletor próprio permanece suspenso.
+
+## Indicadores OneSignal — Sprint 06.1
+
+A implementação está consolidada localmente. O App ID público dos settings do BigPix coincidiu com o identificador Web Push anunciado pelo deploy. Estoque ativo, cobertura exclusivamente Web, entregas, cliques, CTR e janela efetiva aguardam validação agregada no deployment definitivo, em homologação controlada e autorizada.
+
+A chave existente permanece no runtime de Production da Vercel. A App API Key documentada pelo OneSignal também autoriza operações de escrita no app, por isso o ensaio não recebeu uma chave temporária. Mantenha `ONESIGNAL_ADMIN_METRICS_ENABLED` desabilitado até a confirmação da fonte. O histórico e os resultados das 183 verificações locais estão descritos em `docs/ADMIN_PREMIUM.md`.

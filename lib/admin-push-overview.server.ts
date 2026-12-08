@@ -31,6 +31,7 @@ function daysThrough(now: Date) {
 type Campaign = {
   id: string; title: string; target_type: string; status: string;
   recipient_count: number | null; created_at: string; sent_at: string | null;
+  onesignal_app_id: string | null; onesignal_notification_id: string | null;
 };
 
 type Series = { label: string; count: number | null }[];
@@ -43,7 +44,7 @@ export async function getAdminPushOverview(tenant: string | undefined, includeIn
 
   const campaigns = async (): Promise<Campaign[] | null> => {
     const result = await db.from("push_campaigns")
-      .select("id, title, target_type, status, recipient_count, created_at, sent_at")
+      .select("id, title, target_type, status, recipient_count, created_at, sent_at, onesignal_app_id, onesignal_notification_id")
       .eq("tenant_domain", tenant)
       .order("created_at", { ascending: false })
       .limit(10);

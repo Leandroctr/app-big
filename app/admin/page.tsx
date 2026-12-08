@@ -1,12 +1,19 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import { AdminAppPreview } from "@/components/admin-app-preview";
 import { AdminPushChart } from "@/components/admin-push-chart";
 import { AdminPushForm } from "@/components/admin-push-form";
 import { AdminShell } from "@/components/admin-shell";
 import { getAdminBrand } from "@/lib/admin-brand.server";
 import { requireTenantAccess } from "@/lib/admin-identity.server";
+import {
+  getOneSignalCampaignReports,
+  getOneSignalStock,
+  type OneSignalMetricsConfig,
+} from "@/lib/admin-onesignal.server";
 import { getAdminPushOverview } from "@/lib/admin-push-overview.server";
+import { appConfig } from "@/lib/app-config";
 import { getAppSettings } from "@/lib/app-settings.server";
 
 export const dynamic = "force-dynamic";
@@ -14,30 +21,54 @@ export const dynamic = "force-dynamic";
 const number = new Intl.NumberFormat("pt-BR");
 const campaignStatus: Record<string, string> = { sent: "Enviada", failed: "Falhou", pending: "Pendente", sending: "Enviando" };
 const date = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
+const percent = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 2 });
 const formatNumber = (value: number | null) => value === null ? "Indisponível" : number.format(value);
+type CampaignItems = Awaited<ReturnType<typeof getAdminPushOverview>>["campaigns"];
+type CampaignReports = Awaited<ReturnType<typeof getOneSignalCampaignReports>>;
 
 function sum(days: { count: number | null }[] | undefined) {
   if (!days?.length || days.some(day => day.count === null)) return null;
   return days.reduce((total, day) => total + (day.count ?? 0), 0);
 }
 
-function Campaigns({ items }: { items: Awaited<ReturnType<typeof getAdminPushOverview>>["campaigns"] }) {
+function Campaigns({ items, reports }: { items: CampaignItems; reports?: CampaignReports }) {
   return items === null ? <p>Histórico indisponível.</p> : items.length === 0 ? <p>Nenhuma campanha registrada.</p> : (
     <ul className="campaigns">
-      {items.map(item => (
-        <li key={item.id}>
+      {items.map(item => {
+        const report = reports?.get(item.id);
+        return <li key={item.id}>
           <span className="campaign-icon" aria-hidden="true">↗</span>
           <span>
             <strong>{item.title}</strong>
             <small>{date.format(new Date(item.sent_at ?? item.created_at))} · {item.recipient_count === null ? "Destinatários indisponíveis" : `${number.format(item.recipient_count)} destinatários`}</small>
+            {report ? (
+              <small>OneSignal · Entregas: {formatNumber(report.delivered)} · Cliques: {formatNumber(report.clicks)} · CTR: {report.ctr === null ? "Indisponível" : percent.format(report.ctr)} · Consulta: {date.format(report.updatedAt)}</small>
+            ) : reports && item.status === "sent" ? <small>Métricas OneSignal indisponíveis.</small> : null}
           </span>
           <span className={item.status === "sent" ? "status sent" : item.status === "failed" ? "status failed" : "status"}>
             {campaignStatus[item.status] ?? item.status}
           </span>
-        </li>
-      ))}
+        </li>;
+      })}
     </ul>
   );
+}
+
+async function CampaignReports({ config, items }: { config: OneSignalMetricsConfig; items: CampaignItems }) {
+  const reports = await getOneSignalCampaignReports(config, items ?? []);
+  return <Campaigns items={items} reports={reports} />;
+}
+
+function StockValue({ stock }: { stock: Awaited<ReturnType<typeof getOneSignalStock>> }) {
+  return <>
+    <p className="large-value">{formatNumber(stock?.active ?? null)}</p>
+    <p>Fonte: OneSignal · Inscrições Web Push habilitadas a receber notificações.</p>
+    {stock && <p>Consulta: {date.format(stock.updatedAt)}</p>}
+  </>;
+}
+
+async function OneSignalStock({ config }: { config: OneSignalMetricsConfig }) {
+  return <StockValue stock={await getOneSignalStock(config)} />;
 }
 
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
@@ -47,13 +78,24 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const { view } = await searchParams;
   const superAdmin = currentAdmin.role === "super_admin";
   const settings = await getAppSettings();
+  const oneSignalConfig = {
+    tenant: settings.tenantDomain,
+    publicUrl: appConfig.publicUrl,
+    settingsAppId: settings.oneSignalAppId,
+    deploymentAppId: appConfig.oneSignalAppId,
+  };
+  const oneSignalStock = (
+    <Suspense fallback={<p>Consultando OneSignal…</p>}>
+      <OneSignalStock config={oneSignalConfig} />
+    </Suspense>
+  );
 
   if (view === "vip") {
     return (
       <AdminShell section="vip" title="Clube VIP" description="Oferta de notificações no onboarding da marca." superAdmin={superAdmin}>
         <div className="panel-grid">
           <article className="card"><h2>Oferta do Clube VIP</h2><p>Configuração de notificações: {settings.notificationsEnabled ? "habilitada" : "desabilitada"}.</p><Link className="subtle-link" href="/admin/settings">Abrir configurações</Link></article>
-          <article className="card"><h2>Indicadores de adesão</h2><p>Indisponíveis. As inscrições registradas não medem apresentações da oferta nem ativações confirmadas.</p></article>
+          <article className="card"><h2>Inscrições Web Push ativas</h2>{oneSignalStock}<p>Taxa de adesão ao Clube VIP indisponível. A cobertura inclui toda a marca.</p></article>
         </div>
       </AdminShell>
     );
@@ -64,9 +106,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <AdminShell section="analytics" title="Analytics" description="Indicadores da marca" superAdmin={superAdmin}>
         <div className="panel-grid">
           <article className="card">
-            <h2>Web Push</h2>
-            <p>Aguardando integração com o OneSignal.</p>
-            <ul><li>Inscrições ativas</li><li>Novas adesões e desativações observadas</li><li>Entregas, cliques e CTR</li></ul>
+            <h2>Inscrições Web Push ativas</h2>
+            {oneSignalStock}
+            <p>Novas inscrições, reativações, desativações e série histórica do estoque: indisponíveis.</p>
+            <Link className="subtle-link" href="/admin?view=notifications">Entregas, cliques e CTR por campanha →</Link>
           </article>
           <article className="card">
             <h2>Landings e aquisição</h2>
@@ -85,7 +128,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     return (
       <AdminShell section="notifications" title="Notificações" description="Acompanhe e envie campanhas de push da marca." superAdmin={superAdmin}>
         <div className="panel-grid">
-          <article className="card"><h2>Histórico de campanhas</h2><Campaigns items={overview.campaigns} /></article>
+          <article className="card">
+            <h2>Histórico de campanhas</h2>
+            <p>OneSignal · Campanhas via API criadas nos últimos 30 dias. CTR usa entregas aos serviços de push.</p>
+            <Suspense fallback={<Campaigns items={overview.campaigns} />}>
+              <CampaignReports config={oneSignalConfig} items={overview.campaigns} />
+            </Suspense>
+          </article>
           <article className="card" id="nova-campanha"><h2>Nova campanha</h2><p>Revise a marca e o destino antes de confirmar.</p><AdminPushForm brand={brand} estimate={overview.estimate} /></article>
         </div>
       </AdminShell>
@@ -123,7 +172,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         </article>
         <article className="card span2"><h2>Campanhas recentes</h2><p>Histórico de notificações</p><Campaigns items={overview.campaigns?.slice(0, 3) ?? null} /><Link className="subtle-link" href="/admin?view=notifications">Ver notificações →</Link></article>
         <article className="card"><h2>Sincronizações recentes</h2><p className="large-value">{formatNumber(overview.synced)}</p><p>Registros com última sincronização nas últimas 24 horas.</p></article>
-        <article className="card"><h2>Inscrições Web Push ativas</h2><p className="large-value">Indisponível</p><p>Aguardando integração autorizada com o OneSignal.</p></article>
+        <article className="card"><h2>Inscrições Web Push ativas</h2>{oneSignalStock}</article>
       </section>
     </AdminShell>
   );
