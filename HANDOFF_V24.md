@@ -57,3 +57,19 @@ A chave existente permanece no runtime de Production da Vercel. A App API Key do
 O Analytics do Admin Premium passou a consultar a Data API exclusivamente no servidor, após a guarda de tenant. A configuração vincula a identidade Viewer ao ID numérico de propriedade, stream Web e host da landing. O piloto local usa respostas sintéticas. A ativação real depende da criação autorizada da propriedade e do stream BigPix, da identidade restrita à propriedade e da confirmação dos eventos consentidos. A taxa de intenção usa o evento-chave oficial apenas quando houver cobertura comprovada.
 
 O checkout das landings preserva `2a168d4ec08f97286cb66a49b47fb88f3483e283`. As variáveis, as métricas e os limites da integração estão em `docs/ADMIN_PREMIUM.md`.
+## Estado oficial da V2.4 — 08/12/2026
+
+**Desenvolvimento funcional concluído. Piloto BigPix ainda não publicado.** O responsável autorizou a publicação controlada após os gates da esteira e delegou a configuração, homologação comercial e análise dos agregados OneSignal e GA4 à equipe responsável. Essas leituras podem permanecer indisponíveis na estreia.
+
+| Escopo | Branch e revisão funcional | Evidência |
+| --- | --- | --- |
+| Admin Premium | `feat/v24-admin-premium` · `ec254402d535c30687c45bf641e17dee4e689d1b` | [PR #20](https://github.com/Leandroctr/app-big/pull/20) · [CI](https://github.com/Leandroctr/app-big/actions/runs/48120280878) |
+| Landings | `feat/v24-ga4-landings` · `bc436a23b3236f7d936c055db3073ccb698526c2` | [PR #39](https://github.com/Leandroctr/pwa-install-landings/pull/39) · [CI](https://github.com/Leandroctr/pwa-install-landings/actions/runs/48120429018) |
+
+O congelamento V2.3 foi registrado na [Base oficial](https://github.com/Leandroctr/pwa-white-label-base/tree/white-label-v2.3.0) e nas [Landings](https://github.com/Leandroctr/pwa-install-landings/tree/white-label-v2.3.0). O aceite temporário das credenciais históricas exige manter a contenção, reavaliar o risco em 10/12/2026 e confirmar a janela reservada de 16/12/2026. A rotação exige autorização específica. O registro histórico CETEC tem corte de 17/09/2026 e cobre os seis PWAs originais.
+
+Na última conferência, Production do Admin estava em `f949bb9557732428d39dc8db737b3721159fd983`, deployment `dpl_FQhsenwAmDuM6yAAdUC9wWQCWHDS`. As Landings estavam em `06a76ee2da5c780f649b2363f8bd33d0a6a633bd` nos 12 projetos. A Vercel registrou zero deployments das duas branches V2.4. Os smokes pós-publicação dependem do piloto publicado.
+
+Para retomar em outro computador, clone [app-big](https://github.com/Leandroctr/app-big) e [pwa-install-landings](https://github.com/Leandroctr/pwa-install-landings), rode `git fetch origin` e confira HEAD, base, CI e revisões nos dois PRs. Compare as origens e os deployments ativos em `moline` com o inventário da esteira e registre os IDs para rollback. Obtenha revisão independente e aprovação humana no HEAD exato antes de integrar. O piloto abrange somente o Admin BigPix em https://pwa.app-bigpix.com/admin e a landing em https://apkbig.online/. O repositório compartilhado das landings exige conferir a cobertura de publicação e regressão dos 12 aliases.
+
+O procedimento das integrações está em [ADMIN_PREMIUM.md](docs/ADMIN_PREMIUM.md) e no [manual das landings](https://github.com/Leandroctr/pwa-install-landings/blob/feat/v24-ga4-landings/docs/WHITE_LABEL_OPERATIONS.md). Preserve a chave OneSignal em Production e mantenha as integrações desabilitadas até a ativação autorizada. O coletor próprio segue suspenso e a exclusão do Supabase Analytics staging exige autorização específica.
