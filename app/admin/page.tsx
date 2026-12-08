@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { AdminAppPreview } from "@/components/admin-app-preview";
 import { AdminPushChart } from "@/components/admin-push-chart";
 import { AdminPushForm } from "@/components/admin-push-form";
 import { AdminShell } from "@/components/admin-shell";
@@ -30,7 +31,7 @@ function Campaigns({ items }: { items: Awaited<ReturnType<typeof getAdminPushOve
             <strong>{item.title}</strong>
             <small>{date.format(new Date(item.sent_at ?? item.created_at))} · {item.recipient_count === null ? "Destinatários indisponíveis" : `${number.format(item.recipient_count)} destinatários`}</small>
           </span>
-          <span className={item.status === "sent" ? "status sent" : "status"}>
+          <span className={item.status === "sent" ? "status sent" : item.status === "failed" ? "status failed" : "status"}>
             {campaignStatus[item.status] ?? item.status}
           </span>
         </li>
@@ -58,15 +59,34 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     );
   }
 
+  if (view === "analytics") {
+    return (
+      <AdminShell section="analytics" title="Analytics" description="Indicadores da marca" superAdmin={superAdmin}>
+        <div className="panel-grid">
+          <article className="card">
+            <h2>Web Push</h2>
+            <p>Aguardando integração com o OneSignal.</p>
+            <ul><li>Inscrições ativas</li><li>Novas adesões e desativações observadas</li><li>Entregas, cliques e CTR</li></ul>
+          </article>
+          <article className="card">
+            <h2>Landings e aquisição</h2>
+            <p>Aguardando integrações autorizadas de Analytics e mídia.</p>
+            <ul><li>Acessos e origem dos acessos</li><li>Cliques em instalar e taxa de clique</li><li>Campanhas publicitárias</li></ul>
+          </article>
+        </div>
+      </AdminShell>
+    );
+  }
+
   const notifications = view === "notifications";
-  const overview = await getAdminPushOverview(settings.tenantDomain, !notifications, notifications);
+  const overview = await getAdminPushOverview(settings.tenantDomain, !notifications, true);
+  const brand = await getAdminBrand();
   if (notifications) {
-    const brand = await getAdminBrand();
     return (
       <AdminShell section="notifications" title="Notificações" description="Acompanhe e envie campanhas de push da marca." superAdmin={superAdmin}>
         <div className="panel-grid">
           <article className="card"><h2>Histórico de campanhas</h2><Campaigns items={overview.campaigns} /></article>
-          <article className="card"><h2>Nova campanha</h2><p>Revise a marca e o destino antes de confirmar.</p><AdminPushForm brand={brand} estimate={overview.estimate} /></article>
+          <article className="card" id="nova-campanha"><h2>Nova campanha</h2><p>Revise a marca e o destino antes de confirmar.</p><AdminPushForm brand={brand} estimate={overview.estimate} /></article>
         </div>
       </AdminShell>
     );
@@ -80,17 +100,28 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   ] as const;
 
   return (
-    <AdminShell section="dashboard" title="Visão geral" description="Acompanhe os registros de push e as campanhas da marca." superAdmin={superAdmin}>
-      <section className="stats" aria-label="Resumo de inscrições">
-        {metrics.map(([label, value, detail]) => (
-          <article className="card metric" key={label}><span>{label}</span><strong className={value === null ? "unavailable" : undefined}>{formatNumber(value)}</strong><small>{detail}</small></article>
-        ))}
-      </section>
-      <section className="panel-grid">
-        <AdminPushChart days={overview.series} />
-        <article className="card"><h2>Campanhas recentes</h2><p>Histórico de notificações</p><Campaigns items={overview.campaigns?.slice(0, 3) ?? null} /><Link className="subtle-link" href="/admin?view=notifications">Ver notificações →</Link></article>
-      </section>
-      <section className="panel-grid secondary">
+    <AdminShell section="dashboard" title={brand.name} description={brand.domain || "Visão geral"} superAdmin={superAdmin}>
+      <section className="bento" aria-label="Visão geral do aplicativo">
+        <AdminAppPreview brand={brand} />
+        <div className="stats span2" aria-label="Resumo de inscrições">
+          {metrics.map(([label, value, detail]) => (
+            <article className="card metric" key={label}>
+              <span>{label}</span>
+              <strong className={value === null ? "unavailable" : undefined}>{formatNumber(value)}</strong>
+              <small>{detail}</small>
+            </article>
+          ))}
+        </div>
+        <div className="span2"><AdminPushChart days={overview.series} /></div>
+        <article className="card span2">
+          <h2>Push rápido</h2>
+          <p>Destino: {brand.name}</p>
+          <details className="quick-push">
+            <summary>Preparar campanha</summary>
+            <AdminPushForm brand={brand} estimate={overview.estimate} />
+          </details>
+        </article>
+        <article className="card span2"><h2>Campanhas recentes</h2><p>Histórico de notificações</p><Campaigns items={overview.campaigns?.slice(0, 3) ?? null} /><Link className="subtle-link" href="/admin?view=notifications">Ver notificações →</Link></article>
         <article className="card"><h2>Sincronizações recentes</h2><p className="large-value">{formatNumber(overview.synced)}</p><p>Registros com última sincronização nas últimas 24 horas.</p></article>
         <article className="card"><h2>Inscrições Web Push ativas</h2><p className="large-value">Indisponível</p><p>Aguardando integração autorizada com o OneSignal.</p></article>
       </section>

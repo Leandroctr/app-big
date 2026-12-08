@@ -25,3 +25,14 @@ O coletor e a homologação HTTP permanecem suspensos. Preservar Leandroctr/pwa-
 - Vercel: pwa-analytics-staging na equipe moline está pausado.
 - Supabase: pwa-analytics-staging, ref uioqwtbhwctajejysfvw, continua ativo. A exclusão depende de autorização específica.
 - Procedimento de reconstrução: C:/Projetos/pwa-analytics/.local/recovery-caminho-b/RECUPERACAO.md.
+
+## Encerramento da Sprint 03 — 08/12/2026
+
+O responsável avaliou o Admin Premium C2/C3 e aprovou definitivamente a identidade visual. Esta aprovação encerra o redesign local. A homologação autenticada e a liberação definitiva da V2.3 seguem como condições para publicação.
+
+- Branch `feat/v24-admin-premium`. A referência `recovery/v24-sprint02` preserva `fbfc683bc148dcf85e95613cab2743b523b78947`. A sincronização local integrou `origin/main` em `f949bb9557732428d39dc8db737b3721159fd983` em commit separado do redesign.
+- A sincronização trouxe o cabeçalho `Cache-Control: no-store` em `app/api/settings/route.ts` e `cross-spawn` 7.1.2 em `package-lock.json`. O redesign reutiliza as guardas, a API de push, as consultas por tenant e os indicadores existentes.
+- Foram reexecutados 177 testes locais, lint, typecheck e build. Os relatórios locais de acessibilidade e a varredura Gitleaks estão resumidos em `docs/ADMIN_PREMIUM.md`. A auditoria npm de produção retornou zero alertas. A auditoria completa registrou um alerta baixo em `minimatch` transitivo de desenvolvimento, com o lockfile oficial preservado.
+- Pendências operacionais: `test:auth:real`, `test:push-subscriptions:real` e homologação autenticada.
+- Etapas futuras: indicadores agregados OneSignal, Google Analytics 4, Google Ads condicionado à elegibilidade, busca, seletor de marcas e visualização da trilha de auditoria.
+- A exclusão do Supabase Analytics staging permanece condicionada a autorização específica. O coletor próprio continua suspenso.

@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useRef, useState } from "react";
 import { AdminBrand, type AdminIdentity } from "@/components/admin-brand";
@@ -94,7 +94,12 @@ export function AdminPushForm({ brand, estimate }: { brand: AdminIdentity; estim
       event.preventDefault();
       const submitter = (event.nativeEvent as SubmitEvent).submitter;
       const target = submitter?.getAttribute("value") === "all" ? "all" : "test";
-      confirmSend(new FormData(event.currentTarget), target);
+      const data = new FormData(event.currentTarget);
+      if (!String(data.get("title") ?? "").trim() || !String(data.get("message") ?? "").trim()) {
+        setStatus({ type: "error", message: "Preencha título e mensagem antes de enviar." });
+        return;
+      }
+      confirmSend(data, target);
     }}>
       <label className="grid gap-2 text-sm font-semibold text-slate-700">
         Titulo
@@ -148,6 +153,7 @@ export function AdminPushForm({ brand, estimate }: { brand: AdminIdentity; estim
 
       {status.message ? (
         <p
+          role={status.type === "error" ? "alert" : "status"}
           className={
             status.type === "success"
               ? "rounded-lg bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800"

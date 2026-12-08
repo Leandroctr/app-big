@@ -58,10 +58,12 @@ export async function getAdminPushOverview(tenant: string | undefined, includeIn
     return result.error ? null : result.count;
   }
 
+  const estimateRecipients = () => count(subscriptions().eq("permission_status", "granted").neq("onesignal_id", ""));
+
   if (!includeIndicators) {
     const [history, estimate] = await Promise.all([
       campaigns(),
-      includeEstimate ? count(subscriptions().eq("permission_status", "granted").neq("onesignal_id", "")) : null,
+      includeEstimate ? estimateRecipients() : null,
     ]);
     return { ...empty, campaigns: history, estimate };
   }
@@ -71,6 +73,7 @@ export async function getAdminPushOverview(tenant: string | undefined, includeIn
   const series: Series = [];
   const summary = Promise.all([
     campaigns(),
+    includeEstimate ? estimateRecipients() : null,
     count(subscriptions()),
     count(subscriptions().gte("last_seen_at", new Date(now.getTime() - 86_400_000).toISOString()).lte("last_seen_at", now.toISOString())),
   ]);
@@ -83,6 +86,6 @@ export async function getAdminPushOverview(tenant: string | undefined, includeIn
     series.push(...batch);
   }
 
-  const [history, total, synced] = await summary;
-  return { ...empty, campaigns: history, total, synced, series };
+  const [history, estimate, total, synced] = await summary;
+  return { campaigns: history, total, synced, series, estimate };
 }
