@@ -136,6 +136,20 @@ Na homologação controlada do deployment definitivo, confirmar com a fonte ofic
 
 O desenvolvimento funcional foi concluído. A decisão do responsável permite publicar o piloto BigPix com os agregados indisponíveis e delega a homologação comercial de GA4 e OneSignal. Consulte o [handoff](../HANDOFF_V24.md) para SHAs, CI, estado de publicação e retomada.
 
+### Aceite humano do BigPix — 09/12/2026
+
+O responsável confirmou no painel Vercel de `moline/app-big` o domínio `pwa.app-bigpix.com`, o estado Ready / Latest e Production / Current, a branch `main` e o commit `9d8ff63` do merge do PR #20. A referência publicada é o [deployment `dpl_Ey7mr64XrWKJhX9PD3ZNHvjbKKSe`](https://vercel.com/moline/app-big/Ey7mr64XrWKJhX9PD3ZNHvjbKKSe), no SHA `9d8ff635ef2ed10b20f404f30e36c26d543cec50`.
+
+O responsável acessou o Admin Premium BigPix e confirmou o funcionamento do painel. Os aceites visual e funcional pelo responsável estão encerrados. A declaração confirma acesso e funcionamento. O gate administrativo ainda requer evidências específicas no deployment publicado para desafio TOTP, bloqueio em AAL1, acesso em AAL2, permissões de uma conta restrita e negação no tenant de controle. A homologação em dispositivo físico permanece sem declaração específica para esse deployment. A Sprint 04.2 continua como evidência de staging.
+
 Após autorização própria para homologar GA4, configure primeiro o stream da landing e confirme a ausência de requisições ao Google antes do aceite e após recusa. Após consentimento, confira `page_view` e `install_click`, incluindo deduplicação e revogação. Com Viewer restrito à propriedade e as variáveis GA4 server-side descritas na Sprint 08, compare o painel com a Data API no mesmo stream, fuso e período. Registre a cobertura e a data de início do evento-chave somente quando verificadas.
 
 Para homologar OneSignal, confirme o tenant BigPix, a origem e o App ID no console autorizado. Em janela controlada, habilite `ONESIGNAL_ADMIN_METRICS_ENABLED=true` apenas no runtime de Production autorizado que já detém a chave. Compare estoque Web Push, entregas, cliques, denominador do CTR e cobertura com o console, usando somente consultas agregadas. Mantenha ou retorne a flag a desabilitada se a cobertura ou a correspondência falhar. Preserve métricas indisponíveis sem evidência, a chave no runtime e o fluxo de notificações intacto.
+
+### OneSignal BigPix — cobertura confirmada em 09/12/2026
+
+O responsável confirmou no console OneSignal, com três evidências visuais conferidas pelo arquiteto, o aplicativo BigPix da organização PWA_WL, App ID `b80a63c6-6c72-4852-ab2d-64d8bd3236ce`, origem `https://pwa.app-bigpix.com` e Web como única plataforma Push ativa. A conferência preservou a configuração do aplicativo. O App ID e o tenant correspondem aos settings públicos.
+
+A ativação foi autorizada exclusivamente para o BigPix. A API da Vercel respondeu HTTP 403 nesta sessão. A aplicação da flag e a comparação dos agregados reais seguem pendentes. Mudanças de variáveis se aplicam a deployments novos na Vercel. A janela controlada exige redeploy do SHA aprovado no projeto `moline/app-big` em Production, com a chave existente, e registro do novo ID antes da conferência autenticada. Nenhum envio, alteração de credencial ou ativação GA4 foi realizado.
+
+Posteriormente, o responsável informou que habilitou a flag em Production e fez redeploy. Após configurar uma nova App API Key do BigPix e repetir o redeploy, o estoque continuou indisponível. A causa permanece pendente de confirmação pelos [logs sanitizados do leitor](LOGGING_PLAN.md#diagnóstico-server-side-dos-agregados-onesignal).
