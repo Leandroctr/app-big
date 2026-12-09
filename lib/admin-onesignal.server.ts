@@ -7,10 +7,12 @@ import { normalizeOneSignalId } from "@/lib/request-security";
 const apiOrigin = "https://api.onesignal.com";
 const dayMs = 86_400_000;
 const refreshMs = 5 * 60_000;
-const timeoutMs = 1500;
+const timeoutMs = 3000;
+const maxErrorBodyBytes = 2048;
 const cache = new Map<string, { expires: number; value: Promise<unknown> }>();
 
-type Scope = { appId: string; origin: string; key: string; cacheKey: string };
+type Scope = { appId: string; origin: string; key: string; keyFingerprint: string; cacheKey: string };
+type ProviderErrorCategory = "invalid_key" | "app_permission" | "other";
 type Timed = { updatedAt: number };
 type Stock = Timed & { active: number | null };
 type Report = Timed & { delivered: number | null; clicks: number | null; ctr: number | null };
@@ -42,6 +44,8 @@ function origin(value: unknown) {
 
 function getScope(config: OneSignalMetricsConfig): Scope | null {
   const key = process.env.ONESIGNAL_REST_API_KEY;
+  const keyHash = key ? createHash("sha256").update(key).digest("hex") : "";
+  const keyFingerprint = keyHash.slice(0, 8);
   const flagEnabled = process.env.ONESIGNAL_ADMIN_METRICS_ENABLED === "true";
   const appId = normalizeOneSignalId(config.settingsAppId);
   const publicOrigin = origin(config.publicUrl);
@@ -50,6 +54,7 @@ function getScope(config: OneSignalMetricsConfig): Scope | null {
   if (!flagEnabled || !key || !appId || !appIdMatches || !publicOrigin || !tenantMatches) {
     logServerInfo("admin_onesignal_metrics_scope", {
       flagEnabled, credentialPresent: !!key, originValid: !!publicOrigin, appIdMatches, tenantMatches,
+      ...(key ? { keyFingerprint } : {}),
       reason: !flagEnabled ? "flag_disabled" : !key ? "credential_missing" :
         !appId ? "settings_app_id_invalid" : !appIdMatches ? "deployment_app_id_mismatch" :
         !publicOrigin ? "public_origin_invalid" : "tenant_mismatch",
@@ -57,12 +62,37 @@ function getScope(config: OneSignalMetricsConfig): Scope | null {
     return null;
   }
 
-  const keyHash = createHash("sha256").update(key).digest("hex");
-  return { appId, origin: publicOrigin, key, cacheKey: `${publicOrigin}:${appId}:${keyHash}` };
+  return { appId, origin: publicOrigin, key, keyFingerprint, cacheKey: `${publicOrigin}:${appId}:${keyHash}` };
 }
 
 function aggregateCount(value: unknown) {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
+
+async function categorizeProviderError(response: Response): Promise<ProviderErrorCategory> {
+  const reader = response.body?.getReader();
+  if (!reader) return "other";
+
+  const decoder = new TextDecoder();
+  let remaining = maxErrorBodyBytes;
+  let prefix = "";
+  try {
+    while (remaining > 0) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = value.subarray(0, remaining);
+      prefix += decoder.decode(chunk, { stream: true });
+      remaining -= chunk.byteLength;
+    }
+  } catch {
+    return "other";
+  } finally {
+    void reader.cancel().catch(() => {});
+  }
+
+  if (/valid API key|authorization/i.test(prefix)) return "invalid_key";
+  if (/permission/i.test(prefix)) return "app_permission";
+  return "other";
 }
 
 async function readAggregate<T extends object>(
@@ -75,15 +105,17 @@ async function readAggregate<T extends object>(
   const signal = AbortSignal.timeout(timeoutMs);
   let httpStatus: number | undefined;
   let phase = "transport";
-  function finish(result: T | string): T | null {
+  function finish(result: T | string, providerErrorCategory?: ProviderErrorCategory): T | null {
     const reason = typeof result === "string" ? result :
       endpoint === "app" && "active" in result && result.active === null
         ? "response_active_count_missing_or_invalid" : "available";
     const metadata = {
       endpoint, flagEnabled: true, credentialPresent: true, originValid: true,
       appIdMatches: true, tenantMatches: true, httpStatus,
+      keyFingerprint: scope.keyFingerprint,
+      ...(providerErrorCategory ? { providerErrorCategory } : {}),
       durationMs: Math.round(performance.now() - startedAt),
-      timedOut: result === "timeout",
+      timedOut: signal.aborted,
       reason,
     };
     if (reason === "available") logServerInfo("admin_onesignal_metrics_read", metadata);
@@ -99,7 +131,7 @@ async function readAggregate<T extends object>(
       signal,
     });
     httpStatus = response.status;
-    if (!response.ok) return finish("http_error");
+    if (!response.ok) return finish("http_error", await categorizeProviderError(response));
     phase = "response_json";
     const data: unknown = await response.json();
     phase = "response_contract";
