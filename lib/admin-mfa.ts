@@ -1,4 +1,5 @@
 export const ADMIN_MFA_MAX_AGE_SECONDS = 43200;
+export const ADMIN_MFA_CLOCK_SKEW_SECONDS = 60;
 
 export function isAdminMfaAssuranceSatisfied(
   claims: { aal?: unknown; amr?: unknown } | null | undefined,
@@ -24,7 +25,7 @@ export function isAdminMfaAssuranceSatisfied(
       typeof timestamp === "number" &&
       Number.isSafeInteger(timestamp) &&
       timestamp > 0 &&
-      timestamp <= nowSeconds &&
+      timestamp <= nowSeconds + ADMIN_MFA_CLOCK_SKEW_SECONDS &&
       nowSeconds - timestamp <= ADMIN_MFA_MAX_AGE_SECONDS
     );
   });
