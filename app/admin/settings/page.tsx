@@ -2,14 +2,14 @@ import { AdminShell } from "@/components/admin-shell";
 import { redirect } from "next/navigation";
 import { AdminSettingsForm } from "@/components/admin-settings-form";
 import { getAppSettings } from "@/lib/app-settings.server";
-import { requireTenantAccess } from "@/lib/admin-identity.server";
+import { getAdminPageRedirect, requireTenantAccess } from "@/lib/admin-identity.server";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminSettingsPage() {
   const currentAdmin = await requireTenantAccess();
   if (!currentAdmin) {
-    redirect("/admin/login");
+    redirect(await getAdminPageRedirect());
   }
 
   const settings = await getAppSettings();

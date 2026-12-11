@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireSuperAdmin } from "@/lib/admin-identity.server";
+import { hasPendingAdminMfaForTenant, requireSuperAdmin } from "@/lib/admin-identity.server";
 import {
   findAuthUserByEmail,
   getAdminUserByAuthId,
@@ -57,6 +57,9 @@ export async function GET() {
   const currentAdmin = await requireSuperAdmin();
 
   if (!currentAdmin) {
+    if (await hasPendingAdminMfaForTenant()) {
+      return NextResponse.json({ ok: false, error: "MFA necessario." }, { status: 401 });
+    }
     return forbiddenResponse;
   }
 
@@ -72,6 +75,9 @@ export async function POST(request: Request) {
   const currentAdmin = await requireSuperAdmin();
 
   if (!currentAdmin) {
+    if (await hasPendingAdminMfaForTenant()) {
+      return NextResponse.json({ ok: false, error: "MFA necessario." }, { status: 401 });
+    }
     return forbiddenResponse;
   }
 

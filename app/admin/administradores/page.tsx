@@ -2,7 +2,7 @@ import { AdminShell } from "@/components/admin-shell";
 import { redirect } from "next/navigation";
 import { AdminAdminsForm } from "@/components/admin-admins-form";
 import { AdminAdminsTable } from "@/components/admin-admins-table";
-import { requireSuperAdmin } from "@/lib/admin-identity.server";
+import { getAdminPageRedirect, requireSuperAdmin } from "@/lib/admin-identity.server";
 import { listAdminUsers, listTenantDomains } from "@/lib/admin-directory.server";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +15,7 @@ export default async function AdminAdministradoresPage() {
   const currentAdmin = await requireSuperAdmin();
 
   if (!currentAdmin) {
-    redirect("/admin/login");
+    redirect(await getAdminPageRedirect());
   }
 
   const [admins, tenantDomains] = await Promise.all([
