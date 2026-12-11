@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import {
   getAdminPendingMfaForTenant,
-  isAdminMfaAssuranceSatisfied,
+  hasRequiredAdminMfa,
 } from "@/lib/admin-identity.server";
 import { createSupabaseSessionClient } from "@/lib/supabase/admin-session";
 import { MfaForm } from "./mfa-form";
@@ -19,21 +19,12 @@ export default async function AdminMfaPage() {
     redirect("/admin/login?error=1");
   }
 
-  const [assuranceResult, factorsResult] = await Promise.all([
-    sessionClient.auth.mfa.getAuthenticatorAssuranceLevel(),
-    sessionClient.auth.mfa.listFactors(),
-  ]);
-
-  if (
-    !assuranceResult.error &&
-    isAdminMfaAssuranceSatisfied(assuranceResult.data)
-  ) {
+  if (await hasRequiredAdminMfa(admin.authUserId)) {
     redirect("/admin");
   }
 
-  const hasMfaStateError = Boolean(
-    assuranceResult.error || factorsResult.error,
-  );
+  const factorsResult = await sessionClient.auth.mfa.listFactors();
+  const hasMfaStateError = Boolean(factorsResult.error);
   const verifiedFactors = (factorsResult.data?.totp || []).map((factor) => ({
     id: factor.id,
     friendlyName: factor.friendly_name || null,
