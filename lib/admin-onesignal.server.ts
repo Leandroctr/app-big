@@ -90,8 +90,8 @@ async function categorizeProviderError(response: Response): Promise<ProviderErro
     void reader.cancel().catch(() => {});
   }
 
-  if (/valid API key|authorization/i.test(prefix)) return "invalid_key";
   if (/permission/i.test(prefix)) return "app_permission";
+  if (/valid API key|authorization/i.test(prefix)) return "invalid_key";
   return "other";
 }
 

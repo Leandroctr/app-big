@@ -140,6 +140,7 @@ test("HTTP errors log a bounded category and a short fingerprint without secrets
   const bodies = [
     ["Authorization requires a valid API key", "invalid_key"],
     ["Permission to view this app was denied", "app_permission"],
+    ["Forbidden. The Authorization key does not have permission to view this app.", "app_permission"],
     ["x".repeat(2048) + " Authorization requires a valid API key", "other"],
   ];
   const marker = "synthetic-sensitive-response";
