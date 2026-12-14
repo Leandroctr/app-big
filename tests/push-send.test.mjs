@@ -498,7 +498,7 @@ test("proof cannot cross tenant, app or version even with identical draft and au
 test("migration restricts default grants, preserves campaigns DDL and reserves atomically", () => {
   const base = "supabase/migrations/20261214180000_push_dispatch_locks";
   const sql = readFileSync(base + ".sql", "utf8").toLowerCase();
-  const rollback = readFileSync(base + ".rollback.sql", "utf8").toLowerCase();
+  const rollback = readFileSync("supabase/rollbacks/20261214180000_push_dispatch_locks.rollback.sql", "utf8").toLowerCase();
   assert.doesNotMatch(sql + rollback, /(?:alter|drop) table public\.push_campaigns|create (?:unique )?index|security definer/);
   assert.match(sql, /onesignal_app_id uuid primary key/);
   assert.match(sql, /enable row level security/);

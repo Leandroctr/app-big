@@ -51,7 +51,7 @@ Cadastro publico continua desativado. Usuarios sao criados apenas pelo super_adm
 - `admin_users`: identidade + papel (`super_admin` | `admin`) + `active`. Vinculada a `auth.users` via `auth_user_id`. Nao armazena senha nem hash — isso fica exclusivamente no Supabase Auth.
 - `admin_tenant_access`: quais `tenant_domain` cada `admin_user` pode acessar, com flag `active`.
 - RLS habilitado em ambas, sem nenhuma policy — deny-all para `anon`/`authenticated`. So o service role key (servidor) acessa.
-- Rollback correspondente em `003_admin_auth_tables.rollback.sql`.
+- Rollback correspondente em `supabase/rollbacks/003_admin_auth_tables.rollback.sql`.
 
 ---
 
@@ -869,7 +869,7 @@ validada em uso real**.
 
 - [x] 1. Criar `docs/ADMIN_AUTH_PLAN.md`.
 - [x] 2. Criar `supabase/migrations/003_admin_auth_tables.sql` (nao aplicada).
-- [x] 3. Criar `supabase/migrations/003_admin_auth_tables.rollback.sql`.
+- [x] 3. Criar `supabase/rollbacks/003_admin_auth_tables.rollback.sql`.
 - [x] 4. Criar `lib/admin-identity.server.ts` (nao conectado a nenhuma rota).
 - [x] 5. Criar `lib/password-policy.ts`.
 - [x] 6. Adicionar dependencia `@supabase/ssr`.

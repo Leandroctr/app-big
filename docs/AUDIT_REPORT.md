@@ -225,7 +225,7 @@ Recomendação:
 >
 > Commit `fix: isolate push data by tenant` nos 6 repos; migration e rollback em
 > `supabase/migrations/004_add_tenant_isolation_to_push_tables.sql` /
-> `.rollback.sql`.
+> `supabase/rollbacks/004_add_tenant_isolation_to_push_tables.rollback.sql`.
 >
 > **Pendências remanescentes, fora desta etapa:**
 > - WIP do banner de instalação (`components/pwa-install-flow.tsx`,

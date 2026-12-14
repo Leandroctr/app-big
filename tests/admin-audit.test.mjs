@@ -20,7 +20,7 @@ const migration = readFileSync(
   "utf8",
 );
 const rollback = readFileSync(
-  "supabase/migrations/20260915153506_admin_audit_logs.rollback.sql",
+  "supabase/rollbacks/20260915153506_admin_audit_logs.rollback.sql",
   "utf8",
 );
 const helper = readFileSync("lib/admin-audit.server.ts", "utf8");
