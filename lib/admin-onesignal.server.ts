@@ -95,6 +95,37 @@ async function categorizeProviderError(response: Response): Promise<ProviderErro
   return "other";
 }
 
+// Diagnostic labels only. They never authorize a platform for Web stock.
+const mobilePlatforms = new Set(["android", "ios", "huawei", "amazon", "AndroidPush", "iOSPush", "HuaweiPush", "AmazonPush"]);
+const diagnosticPlatforms = new Set([
+  "web", "chrome", "firefox", "safari", "edge", "chrome_web", "firefox_web", "safari_web",
+  "web_push", "webpush", "chrome_web_push", "firefox_web_push", "safari_web_push",
+  "ChromePush", "FirefoxPush", "SafariPush", ...mobilePlatforms,
+]);
+
+function describePlatforms(value: unknown) {
+  const platforms: unknown[] = Array.isArray(value) ? value : [];
+  const recognized = new Set<string>();
+  let platformStringCount = 0;
+  let unknownPlatformCount = 0;
+  for (const item of platforms) {
+    if (typeof item !== "string") continue;
+    platformStringCount++;
+    if (diagnosticPlatforms.has(item)) recognized.add(item);
+    else unknownPlatformCount++;
+  }
+  return {
+    platformsIsArray: Array.isArray(value),
+    platformCount: platforms.length,
+    platformStringCount,
+    incompatiblePlatformCount: platforms.length - platformStringCount,
+    platformIdentifiers: [...recognized].sort(),
+    hasLiteralWeb: recognized.has("web"),
+    hasMobilePlatform: [...mobilePlatforms].some(name => recognized.has(name)),
+    unknownPlatformCount,
+  };
+}
+
 async function readAggregate<T extends object>(
   scope: Scope,
   endpoint: "app" | "message",
@@ -105,6 +136,7 @@ async function readAggregate<T extends object>(
   const signal = AbortSignal.timeout(timeoutMs);
   let httpStatus: number | undefined;
   let phase = "transport";
+  let platformDiagnostics: ReturnType<typeof describePlatforms> | undefined;
   function finish(result: T | string, providerErrorCategory?: ProviderErrorCategory): T | null {
     const reason = typeof result === "string" ? result :
       endpoint === "app" && "active" in result && result.active === null
@@ -114,6 +146,7 @@ async function readAggregate<T extends object>(
       appIdMatches: true, tenantMatches: true, httpStatus,
       keyFingerprint: scope.keyFingerprint,
       ...(providerErrorCategory ? { providerErrorCategory } : {}),
+      ...platformDiagnostics,
       durationMs: Math.round(performance.now() - startedAt),
       timedOut: signal.aborted,
       reason,
@@ -135,9 +168,14 @@ async function readAggregate<T extends object>(
     phase = "response_json";
     const data: unknown = await response.json();
     phase = "response_contract";
-    return finish(data && typeof data === "object" && !Array.isArray(data)
-      ? parse(data as Record<string, unknown>)
-      : "response_not_object");
+    if (!data || typeof data !== "object" || Array.isArray(data)) return finish("response_not_object");
+    const result = parse(data as Record<string, unknown>);
+    if (endpoint === "app" && (result === "response_push_platforms_missing_or_invalid" ||
+      result === "response_push_platforms_not_web_only")) {
+      const app = data as { channels?: { push?: { platforms?: unknown } } };
+      platformDiagnostics = describePlatforms(app.channels?.push?.platforms);
+    }
+    return finish(result);
   } catch {
     return finish(signal.aborted ? "timeout" : phase + "_error");
   }

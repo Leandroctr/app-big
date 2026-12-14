@@ -101,6 +101,69 @@ test("a mixed app, unknown platforms, mismatched ID or Safari origin cannot supp
   assert.equal(transport.mock.callCount(), 5);
 });
 
+test("platform rejection logs only bounded, exact labels and counts, without changing stock or campaign access", async t => {
+  const warnings = t.mock.method(console, "warn", () => {});
+  const marker = "private@example.invalid";
+  const cases = [
+    [["web", "android", "ios", "android"], ["android", "ios", "web"], 0, 0, true, true],
+    [["chrome_web", "firefox", "SafariPush"], ["SafariPush", "chrome_web", "firefox"], 0, 0, false, false],
+    [["WEB", "web ", "__proto__", "constructor", "unknown"], [], 5, 0, false, false],
+    [[null, false, 3, ["android"], { web: marker }], [], 0, 5, false, false],
+    [["web", marker, appA, messageId, "web\nAuthorization: " + marker, "x".repeat(8192), { token: marker }], ["web"], 5, 1, true, false],
+    [Array(1000).fill("chrome"), ["chrome"], 0, 0, false, false],
+    [[], [], 0, 0, false, false],
+    [marker, [], 0, 0, false, false],
+    [undefined, [], 0, 0, false, false],
+  ];
+  let platforms;
+  const transport = mockProvider(t, async () => Response.json({
+    ...app(a, 17), channels: { push: { enabled: true, platforms } },
+  }));
+  for (const [index, [input, labels, unknown, incompatible, web, mobile]] of cases.entries()) {
+    platforms = input;
+    const key = `synthetic-platform-${index}`;
+    process.env.ONESIGNAL_REST_API_KEY = key;
+    assert.equal(await getOneSignalStock(a), null);
+    assert.equal((await getOneSignalCampaignReports(a, [campaign])).size, 0);
+    const call = warnings.mock.calls[index].arguments;
+    assert.equal(call[1], "admin_onesignal_metrics_read");
+    const { durationMs, ...metadata } = call[2];
+    assert.ok(durationMs >= 0);
+    const count = Array.isArray(input) ? input.length : 0;
+    assert.deepEqual(metadata, {
+      endpoint: "app", flagEnabled: true, credentialPresent: true, originValid: true,
+      appIdMatches: true, tenantMatches: true, httpStatus: 200, timedOut: false,
+      keyFingerprint: createHash("sha256").update(key).digest("hex").slice(0, 8),
+      reason: count ? "response_push_platforms_not_web_only" : "response_push_platforms_missing_or_invalid",
+      platformsIsArray: Array.isArray(input), platformCount: count, platformStringCount: count - incompatible,
+      incompatiblePlatformCount: incompatible, platformIdentifiers: labels, hasLiteralWeb: web,
+      hasMobilePlatform: mobile, unknownPlatformCount: unknown,
+    });
+    for (const secret of [marker, appA, messageId, key, "Authorization"]) {
+      assert.ok(!JSON.stringify(call).includes(secret));
+    }
+  }
+  assert.equal(transport.mock.callCount(), cases.length);
+  assert.equal(warnings.mock.callCount(), cases.length);
+});
+
+test("Web-only success, message rejections and earlier app checks omit platform diagnostics", async t => {
+  const info = t.mock.method(console, "log", () => {});
+  const warn = t.mock.method(console, "warn", () => {});
+  mockProvider(t, async url => Response.json(url.pathname.startsWith("/apps/")
+    ? process.env.ONESIGNAL_REST_API_KEY === "synthetic-bad-origin"
+      ? { ...app(a, 17), safari_site_origin: b.publicUrl, channels: { push: { enabled: true, platforms: ["ios"] } } }
+      : app(a, 17)
+    : { id: messageId, app_id: appB, channels: { push: { platforms: ["android"] } } }));
+  assert.equal((await getOneSignalStock(a)).active, 17);
+  assert.equal((await getOneSignalCampaignReports(a, [campaign])).get(campaign.id), null);
+  process.env.ONESIGNAL_REST_API_KEY = "synthetic-bad-origin";
+  assert.equal(await getOneSignalStock(a), null);
+  const events = [...info.mock.calls, ...warn.mock.calls].map(call => call.arguments[2]);
+  assert.deepEqual(events.map(event => event.reason), ["available", "response_app_id_mismatch", "response_web_origin_mismatch"]);
+  for (const event of events) assert.ok(!Object.keys(event).some(key => /platform|literalweb/i.test(key)));
+});
+
 test("rate limits, invalid bodies and network timeout remain unavailable", async t => {
   const warnings = t.mock.method(console, "warn", () => {});
   const timeout = t.mock.method(AbortSignal, "timeout");
