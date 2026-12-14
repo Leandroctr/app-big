@@ -118,31 +118,7 @@ Registrar subscribe:
 
 `onesignal_id`, user agent e payload de inscrição não devem aparecer no console.
 
-Registrar campanha:
-
-- title;
-- target_type;
-- target_url;
-- recipient_count;
-- status HTTP OneSignal;
-- presença de notification ID (boolean), nunca o ID no log;
-- erro de parse;
-- status final.
-
-Em `push_campaigns.error_message`, falhas do OneSignal usam somente JSON
-allowlisted com `provider`, `status`, `code`, `message` curta e `requestId`
-quando seguros. O valor tem limite de 500 caracteres; resposta, headers,
-destinatários e payload completos não são persistidos.
-
-Melhoria importante:
-
-Substituir parse silencioso:
-
-```ts
-.catch(() => ({}))
-```
-
-por log controlado do erro.
+O histórico operacional mantém título, mensagem e destino da campanha nas colunas existentes. O log de envio e o campo de erro recebem apenas indicadores técnicos sanitizados, conforme 6.3 e 8.2.
 
 ---
 
@@ -310,11 +286,11 @@ Fase 4:
 
 | Evento | Nível | Dados registrados | Dados NÃO registrados | Motivo |
 |---|---|---|---|---|
-| `push_send_started` | info | `targetType`, `recipientCount`, `maskedAppId` (8 chars + "..."), `campaignId` | `ONESIGNAL_REST_API_KEY`, App ID completo | Rastrear início do envio de push |
-| `push_send_onesignal_response` | info | `targetType`, `recipientCount`, `httpStatus`, `ok`, `hasNotificationId` (bool), `maskedAppId`, `campaignId` | notification_id completo, REST key | Confirmar resultado da chamada ao OneSignal |
-| `push_send_parse_error` | warn | `targetType`, `httpStatus`, `maskedAppId`, `campaignId` | body da resposta | Alertar quando resposta do OneSignal não é JSON válido |
-| `push_send_parse_error_detail` | error | `errorName`, `errorCode` quando seguro | mensagem/stack completa | Detalhe técnico mínimo do erro de parse |
-| `push_send_error` | error | `step` (fetch_subscriptions / create_campaign), `targetType`, `recipientCount`, `maskedAppId`, `errorName`, `errorCode` quando seguro | mensagem/stack completa, payload, recipients | Rastrear falhas antes da chamada ao OneSignal |
+| `push_send_started` | info | contexto e quantidade selecionada | IDs, conteúdo e destino | Reserva concluída |
+| `push_send_onesignal_response` | info ou warn | contexto, `recipientCount`, `httpStatus`, `durationMs`, `timedOut`, `reason`, `providerErrorCategory`, `hasNotificationId` quando aplicáveis | IDs, payload, headers, resposta bruta | Distinguir aceite, ressalvas, recusa e incerteza |
+| `push_send_error` | warn | contexto e motivo fixo | mensagens de exceção, credenciais, IDs | Bloqueio local ou falha de persistência |
+
+O contexto contém `targetType`, `appIdMatches`, `tenantMatches` e, quando há chave, `keyFingerprint` com os oito primeiros dígitos hexadecimais de SHA-256, como no leitor. Para erros HTTP, o classificador considera o status e até 2048 bytes da resposta. As categorias `credential`, `authorization`, `permission`, `ip_restriction`, `rate_limit`, `provider_unavailable` e `request_rejected` são indicações, sem registro do texto analisado. A ausência de elegíveis gera `no_recipients`. JSON inválido, resposta incompatível, ID inválido, timeout e transporte têm motivos separados. Não inferir entrega de um HTTP 200.
 
 ### 6.4 components/service-worker-register.tsx
 
@@ -402,16 +378,13 @@ IP ou `onesignal_id`.
 
 ### 8.2 Persistência de falha OneSignal
 
-Formato máximo de 500 caracteres:
+Na A4.9, `push_campaigns.error_message` contém somente um objeto JSON curto com provedor constante, status HTTP quando disponível, motivo fixo e categoria opcional. O aceite sem ressalvas limpa o campo. Exemplo sintético:
 
 ```json
-{"provider":"onesignal","status":400,"code":"invalid_request","message":"Invalid notification request","requestId":"req_123"}
+{"provider":"onesignal","status":403,"reason":"http_error","category":"authorization"}
 ```
 
-`code` e `requestId` são opcionais e allowlisted. Se a estrutura não for
-reconhecida, a mensagem é genérica. Headers, API key, resposta completa,
-payload e destinatários nunca são copiados para `error_message`. Em sucesso,
-`error_message` permanece `null`.
+Não copiar mensagens, códigos livres, IDs, URL, dados de inscritos ou conteúdo do provedor. O histórico anterior permanece sem regravação. Resultados indeterminados ficam em `created`, com auditoria parcial e sem afirmar recusa ou entrega.
 
 M-7/`admin_audit_log` continua fora deste lote e não é declarado resolvido.
 

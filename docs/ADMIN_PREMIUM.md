@@ -163,3 +163,11 @@ Entre os motivos dos logs, `http_error` indica recusa HTTP e inclui uma categori
 ## Validade do MFA administrativo
 
 O painel exige AAL2 e um TOTP verificado há no máximo 12 horas (43.200 segundos), conforme as claims verificadas do access token. Um timestamp TOTP ausente, inválido ou futuro não satisfaz a guarda. A renovação do access token mantém como referência o timestamp do TOTP. Com uma sessão autenticada e acesso ao tenant, o painel encaminha para `/admin/mfa` quando é necessário confirmar um novo código. As APIs administrativas respondem HTTP 401 enquanto o MFA estiver pendente.
+
+## V2.4 A4.9 — Proteção do envio Push
+
+O Push rápido do dashboard e Notificações usam o mesmo formulário. A escolha explícita entre aparelho autorizado e campanha geral abre um diálogo com marca, título e estimativa. Enter não escolhe nem confirma o destino. Cada confirmação tem um UUID próprio. Uma confirmação nova representa operação nova. Após dúvida de rede, aguarde e confira a campanha no OneSignal antes de iniciar outra.
+
+O teste exige um único aparelho autorizado por projeto, configurado apenas no servidor em `ONESIGNAL_TEST_SUBSCRIPTION_ID`. Sem configuração o botão fica bloqueado. O painel não recebe o ID. A seleção geral e a estimativa conferem no momento de cada consulta a permissão local, o tenant, o App ID persistido e o do deployment. A estimativa pode mudar entre a abertura e a confirmação. O total local selecionado é distinto de Inscrições Push ativas (agregado oficial), do aceite da mensagem e das entregas posteriores. A A4.7 foi homologada pelo responsável para a leitura do agregado, sem comprovar permissão de envio.
+
+O histórico usa `created` para operações a confirmar, `sent` para aceite e `failed` para recusa. Registros históricos anteriores à A4.9 podem ter sido marcados como enviados com base apenas em HTTP 2xx. Verifique o relatório individual antes de concluir que houve entrega. A rota exige sessão, MFA, permissão no tenant e registro prévio da auditoria administrativa. Ver o [procedimento de homologação e replicação](PUSH_NOTIFICATION_PLAN.md#v24-a49--envio-controlado).

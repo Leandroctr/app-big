@@ -17,11 +17,12 @@ import {
 import { getAdminPushOverview } from "@/lib/admin-push-overview.server";
 import { appConfig } from "@/lib/app-config";
 import { getAppSettings } from "@/lib/app-settings.server";
+import { normalizeOneSignalId } from "@/lib/request-security";
 
 export const dynamic = "force-dynamic";
 
 const number = new Intl.NumberFormat("pt-BR");
-const campaignStatus: Record<string, string> = { sent: "Enviada", failed: "Falhou", pending: "Pendente", sending: "Enviando" };
+const campaignStatus: Record<string, string> = { created: "A confirmar", sent: "Aceita", failed: "Falhou", pending: "Pendente", sending: "Enviando" };
 const date = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
 const percent = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 2 });
 const formatNumber = (value: number | null) => value === null ? "Indisponível" : number.format(value);
@@ -38,17 +39,18 @@ function Campaigns({ items, reports }: { items: CampaignItems; reports?: Campaig
     <ul className="campaigns">
       {items.map(item => {
         const report = reports?.get(item.id);
+        const unverified = item.status === "sent" && !normalizeOneSignalId(item.onesignal_notification_id);
         return <li key={item.id}>
           <span className="campaign-icon" aria-hidden="true">↗</span>
           <span>
             <strong>{item.title}</strong>
-            <small>{date.format(new Date(item.sent_at ?? item.created_at))} · {item.recipient_count === null ? "Destinatários indisponíveis" : `${number.format(item.recipient_count)} destinatários`}</small>
+            <small>{date.format(new Date(item.sent_at ?? item.created_at))} · {item.recipient_count === null ? "Destinatários indisponíveis" : `${number.format(item.recipient_count)} selecionados`}</small>
             {report ? (
               <small>OneSignal · Entregas: {formatNumber(report.delivered)} · Cliques: {formatNumber(report.clicks)} · CTR: {report.ctr === null ? "Indisponível" : percent.format(report.ctr)} · Consulta: {date.format(report.updatedAt)}</small>
             ) : reports && item.status === "sent" ? <small>Métricas OneSignal indisponíveis.</small> : null}
           </span>
-          <span className={item.status === "sent" ? "status sent" : item.status === "failed" ? "status failed" : "status"}>
-            {campaignStatus[item.status] ?? item.status}
+          <span className={item.status === "sent" && !unverified ? "status sent" : item.status === "failed" ? "status failed" : "status"}>
+            {unverified ? "Sem confirmação" : campaignStatus[item.status] ?? item.status}
           </span>
         </li>;
       })}
@@ -120,7 +122,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   }
 
   const notifications = view === "notifications";
-  const overview = await getAdminPushOverview(settings.tenantDomain, !notifications, true);
+  const overview = await getAdminPushOverview(settings.tenantDomain, !notifications, settings);
   const brand = await getAdminBrand();
   if (notifications) {
     return (

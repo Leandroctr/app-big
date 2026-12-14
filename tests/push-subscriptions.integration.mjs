@@ -292,8 +292,10 @@ if (!runRealTests) {
     });
 
     test("12. push send keeps the server tenant filter", () => {
-      const source = readFileSync("app/api/push/send/route.ts", "utf8");
-      assert.match(source, /\.eq\("permission_status", "granted"\)[\s\S]*\.eq\("tenant_domain", settings\.tenantDomain\)/);
+      const route = readFileSync("app/api/push/send/route.ts", "utf8");
+      assert.match(route, /selectRecipients\(db, scope, targetType\)/);
+      const source = readFileSync("lib/push-recipients.server.ts", "utf8");
+      assert.match(source, /\.eq\("permission_status", "granted"\)[\s\S]*\.eq\("tenant_domain", scope\.tenantDomain\)[\s\S]*\.eq\("onesignal_app_id", scope\.appId\)/);
     });
 
     test("13. legacy NULL row stays intact when the same ID is added to a tenant", async () => {

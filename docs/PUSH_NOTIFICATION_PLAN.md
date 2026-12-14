@@ -97,3 +97,25 @@ As duas correções de código (seção 4) foram replicadas e implantadas em pro
 Arquivos envolvidos em cada replicação: `app/page.tsx`, `components/onesignal-initializer.tsx`, `app/api/push/send/route.ts`. Mesmo processo já usado na replicação da autenticação Supabase Auth (diagnóstico Git → comparação com app-big → implementação → diff → aprovação → commit → push → validação de deploy), um tenant por vez. Deploy em produção (Vercel, alias `pwa.<tenant>.com`) confirmado `Ready` para todos os 5, com as rotas principal e `/admin/login` respondendo HTTP 200.
 
 O item de bateria/otimização (seção 3/5) não depende de código — é orientação operacional válida para todos os tenants, já disponível independente desta replicação.
+
+## V2.4 A4.9 — Envio controlado
+
+### Configuração futura e homologação individual
+
+1. Após autorização específica, confirme a posse do navegador escolhido pelo responsável, opt-in ativo, marca, origem e aplicativo OneSignal. Confirme a inscrição específica no console autorizado. Use o Subscription ID do navegador, nunca o ID de usuário. Uma marcação de usuário de teste pode abranger vários dispositivos. Não copie IDs para tickets, logs, capturas ou repositórios.
+2. Configure `ONESIGNAL_TEST_SUBSCRIPTION_ID` exclusivamente no servidor do projeto e ambiente autorizados, sem prefixo público. Não herde o valor de outra marca. Aplique a configuração somente em publicação autorizada. Se o navegador for reinstalado, perder a permissão ou mudar de responsável, desabilite o teste e revalide a inscrição antes de substituir o valor.
+3. Na versão publicada e após autorização de envio, entre com MFA, confira a marca e selecione o aparelho autorizado. Exija estimativa de um. Confirme uma única mensagem neutra. Confira o aceite, o relatório individual e a exibição no navegador escolhido. Em caso de erro ou resultado incerto, pare e reconcilie antes de qualquer nova confirmação. A campanha geral requer autorização separada.
+
+### Escopo e limites
+
+O servidor exige que a marca do deployment, o tenant e o App ID persistido em `app_settings` sejam consistentes, mesmo quando a interface puder usar settings de contingência. A seleção de `push_subscriptions` exige simultaneamente `tenant_domain`, `onesignal_app_id` e `permission_status = granted`. O modo teste exige exatamente uma linha correspondente ao UUID autorizado normalizado, sem alternativa. A API rejeita campos extras, inclusive IDs de inscrição fornecidos pelo cliente. O modo geral descarta IDs inválidos e deduplica UUIDs normalizados. A verificação local não garante que uma inscrição antiga continue ativa no provedor.
+
+Estimativa e envio usam a mesma seleção sem paginação automática. O teto permanece em 10.000 linhas para campanha geral. O [Supabase](https://supabase.com/docs/reference/javascript/select) pode impor um limite menor por consulta (padrão de 1.000 linhas). Se o total exato filtrado exceder o teto ou o número retornado divergir do total, a campanha geral é bloqueada. Não aumentar o alcance nem dividir lotes sem decisão específica. Nenhum registro antigo é corrigido automaticamente.
+
+### Confirmação e resultado
+
+O navegador cria um UUID v4 por diálogo. O servidor exige `operationId` e `targetType` literal `test` ou `all`. A tentativa de auditoria precede o INSERT de `push_campaigns.id` com o UUID. A chave primária reserva a confirmação antes da chamada externa. Concorrência, conflito de chave e falhas de reserva impedem outro disparo. O mesmo UUID vai como [idempotency_key](https://documentation.onesignal.com/reference/idempotent-notification-requests), retida pelo provedor por 30 dias. A proteção local permanece enquanto a linha existir. Não há retentativa automática nem reprocessamento de uma reserva. Outra confirmação gera outra chave, inclusive em outra aba.
+
+O prazo de envio é 30 segundos. [Create notification](https://documentation.onesignal.com/reference/push-notification) só é considerada aceita com HTTP 2xx, JSON válido e UUID v4 de mensagem. Alertas ou erros junto a um ID válido geram aceite com ressalvas e auditoria parcial. ID vazio indica ausência de destinatários correspondentes. Recusas HTTP 4xx exceto 408 ficam em `failed`. Timeout, falha de transporte, HTTP 408/5xx ou sucesso HTTP sem resposta confiável ficam em `created` para conferência. Falha de gravação após o despacho também exige reconciliação. Não existe transação distribuída com o provedor. A linha reservada pode permanecer em aberto mesmo se a mensagem tiver sido aceita. Não excluir essa linha para reenviar.
+
+O schema existente é suficiente. Para futura replicação White Label, aplicar o mesmo código por projeto aprovado, configurar separadamente o aparelho de cada marca e repetir a homologação individual. O envio não depende da flag de leitura de métricas. A publicação do código por si só não configura um aparelho de teste.

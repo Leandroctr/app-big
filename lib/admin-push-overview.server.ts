@@ -1,4 +1,6 @@
 import "server-only";
+import type { AppSettings } from "@/lib/app-settings";
+import { estimatePush } from "@/lib/push-recipients.server";
 
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 
@@ -36,10 +38,10 @@ type Campaign = {
 
 type Series = { label: string; count: number | null }[];
 
-export async function getAdminPushOverview(tenant: string | undefined, includeIndicators: boolean, includeEstimate = false) {
+export async function getAdminPushOverview(tenant: string | undefined, includeIndicators: boolean, settings?: AppSettings) {
   const db = createSupabaseAdminClient();
   const empty = { campaigns: null as Campaign[] | null, total: null as number | null,
-    synced: null as number | null, series: null as Series | null, estimate: null as number | null };
+    synced: null as number | null, series: null as Series | null, estimate: null };
   if (!db || !tenant) return empty;
 
   const campaigns = async (): Promise<Campaign[] | null> => {
@@ -59,12 +61,12 @@ export async function getAdminPushOverview(tenant: string | undefined, includeIn
     return result.error ? null : result.count;
   }
 
-  const estimateRecipients = () => count(subscriptions().eq("permission_status", "granted").neq("onesignal_id", ""));
+  const estimatePromise = settings && settings.tenantDomain === tenant ? estimatePush(db, settings) : null;
 
   if (!includeIndicators) {
     const [history, estimate] = await Promise.all([
       campaigns(),
-      includeEstimate ? estimateRecipients() : null,
+      estimatePromise,
     ]);
     return { ...empty, campaigns: history, estimate };
   }
@@ -74,7 +76,7 @@ export async function getAdminPushOverview(tenant: string | undefined, includeIn
   const series: Series = [];
   const summary = Promise.all([
     campaigns(),
-    includeEstimate ? estimateRecipients() : null,
+    estimatePromise,
     count(subscriptions()),
     count(subscriptions().gte("last_seen_at", new Date(now.getTime() - 86_400_000).toISOString()).lte("last_seen_at", now.toISOString())),
   ]);
