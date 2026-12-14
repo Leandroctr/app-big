@@ -41,16 +41,17 @@ const loader = registerHooks({
     return next(name, context);
   },
 });
-const { POST } = await import("../app/api/push/send/route.ts");
-const { estimatePush } = await import("../lib/push-recipients.server.ts");
+const { POST, maxDuration } = await import("../app/api/push/send/route.ts");
+const { estimatePush, selectRecipients } = await import("../lib/push-recipients.server.ts");
 loader.deregister();
 
 function setup(t) {
-  const saved = [process.env.ONESIGNAL_TEST_SUBSCRIPTION_ID, process.env.ONESIGNAL_REST_API_KEY];
+  const saved = [process.env.ONESIGNAL_TEST_SUBSCRIPTION_ID, process.env.ONESIGNAL_REST_API_KEY, process.env.VERCEL_ENV];
+  process.env.VERCEL_ENV = "production";
   process.env.ONESIGNAL_TEST_SUBSCRIPTION_ID = device;
   process.env.ONESIGNAL_REST_API_KEY = secret;
   t.after(() => {
-    for (const [index, name] of ["ONESIGNAL_TEST_SUBSCRIPTION_ID", "ONESIGNAL_REST_API_KEY"].entries()) {
+    for (const [index, name] of ["ONESIGNAL_TEST_SUBSCRIPTION_ID", "ONESIGNAL_REST_API_KEY", "VERCEL_ENV"].entries()) {
       if (saved[index] === undefined) delete process.env[name];
       else process.env[name] = saved[index];
     }
@@ -105,8 +106,10 @@ function setup(t) {
   return f;
 }
 
-function send(overrides = {}) {
-  return POST({ json: async () => ({ ...payload, ...overrides }) });
+function send(overrides = {}, origin = settings.publicUrl) {
+  const headers = new Headers({ host: tenant, "x-forwarded-host": tenant });
+  if (origin !== null) headers.set("Origin", origin);
+  return POST({ headers, json: async () => ({ ...payload, ...overrides }) });
 }
 
 test("only explicit targets with a confirmation UUID are allowed, never browser recipients", async t => {
@@ -145,7 +148,7 @@ test("scope, credential and mandatory audit failures block dispatch", async t =>
   const f = setup(t);
   for (const override of [{ tenantDomain: "other.invalid" }, { oneSignalAppId: other }]) {
     f.settings = { ...settings, ...override };
-    assert.equal((await send({ targetType: "all" })).status, 503);
+    assert.equal((await send()).status, 503);
   }
   f.settings = settings;
   for (const missingOrStale of [null, other]) {
@@ -189,25 +192,25 @@ test("one confirmation reserves one campaign across concurrent clicks and replay
   assert.equal(f.requests[1].body.idempotency_key, operationId);
 });
 
-test("general estimate and dispatch share filters, reject truncation, normalize and deduplicate", async t => {
+test("general selector retains isolation, truncation detection and deduplication while paused", async t => {
   const f = setup(t);
   f.rows = [row, row, { ...row, onesignal_id: other }, { ...row, onesignal_id: "bad" },
     { ...row, tenant_domain: "other.invalid", onesignal_id: randomUUID() },
     { ...row, onesignal_app_id: other, onesignal_id: randomUUID() },
     { ...row, onesignal_app_id: null, onesignal_id: randomUUID() },
     { ...row, permission_status: "denied", onesignal_id: randomUUID() }];
+  const select = () => selectRecipients(f.db, { tenantDomain: tenant, appId: app }, "all");
+  assert.equal((await estimatePush(f.db, settings)).all, null);
+  assert.equal(f.reads, 1);
   f.pageSize = 2;
-  assert.equal((await estimatePush(f.db, settings)).incomplete, true);
-  assert.equal((await send({ targetType: "all" })).status, 400);
+  assert.equal((await select()).reason, "selection_incomplete");
   f.pageSize = 10000;
-  assert.equal((await estimatePush(f.db, settings)).all, 2);
-  assert.equal((await send({ targetType: "all" })).status, 200);
-  assert.deepEqual(f.requests[0].body.include_subscription_ids, [device, other]);
+  assert.deepEqual((await select()).ids, [device, other]);
   f.rows = Array(10001).fill(row);
-  assert.equal((await estimatePush(f.db, settings)).incomplete, true);
+  assert.equal((await select()).reason, "selection_incomplete");
   f.rows = [];
-  assert.equal((await send({ targetType: "all" })).status, 400);
-  assert.equal(f.requests.length, 1);
+  assert.equal((await select()).reason, "no_recipients");
+  assert.equal(f.requests.length, 0);
 });
 
 test("only valid notification IDs can mean acceptance, partial acceptance is explicit", async t => {
@@ -287,4 +290,66 @@ test("confirmation requires a real destination choice and a synchronous double-c
   assert.match(source, /operationId: crypto.randomUUID\(\)/);
   assert.match(source, /sending\.current = true;[\s\S]*void sendPush/);
   assert.match(source, /onClick=\{acceptSend\}/);
+});
+
+
+test("exact HTTPS origin required independently of Host, preview and MFA guard", async t => {
+  const f = setup(t);
+  for (const origin of [null, "null", "", "http://" + tenant, "https://other.invalid", settings.publicUrl + ":8443",
+    settings.publicUrl + "/", settings.publicUrl + ".evil.invalid", "https://user@" + tenant, "bad"]) {
+    assert.equal((await send({}, origin)).status, 403);
+  }
+  delete process.env.VERCEL_ENV;
+  assert.equal((await send()).status, 403);
+  process.env.VERCEL_ENV = "preview";
+  assert.equal((await send()).status, 403);
+  process.env.VERCEL_ENV = "production";
+  f.admin = null;
+  assert.equal((await send()).status, 401);
+  assert.equal((await send({ targetType: "all" })).status, 401);
+  assert.equal(f.reads, 0);
+  assert.equal(f.requests.length, 0);
+  f.admin = {};
+  assert.equal((await send()).status, 200);
+});
+
+test("different simultaneous collective confirmations both fail closed before selection or reservation", async t => {
+  const f = setup(t);
+  const results = await Promise.all([randomUUID(), randomUUID()].map(operationId => send({ targetType: "all", operationId })));
+  for (const result of results) {
+    assert.equal(result.status, 409);
+    assert.match((await result.json()).error, /reconciliação/);
+  }
+  assert.equal(f.reads, 0);
+  assert.equal(f.campaigns.size, 0);
+  assert.equal(f.requests.length, 0);
+  assert.match(readFileSync("components/admin-push-form.tsx", "utf8"), /disabled\s+onKeyDown|disabled\s+type="button"/);
+});
+
+for (const reason of ["processing", "timeout", "http_503", "transport_error", "persistence_failed"]) {
+  test("no new collective confirmation after " + reason + ", authorized test stays isolated", async t => {
+    const f = setup(t);
+    for (const [domain, appId] of [[tenant, app], ["other.invalid", app], [tenant, other]]) {
+      f.campaigns.set(randomUUID(), { target_type: "all", status: "created", tenant_domain: domain,
+        onesignal_app_id: appId, created_at: "2000-01-01", error_message: reason === "processing" ? null : reason });
+    }
+    assert.equal((await send({ targetType: "all", operationId: randomUUID() })).status, 409);
+    assert.equal(f.requests.length, 0);
+    assert.equal((await send()).status, 200);
+    assert.equal(f.requests.length, 1);
+    assert.deepEqual(f.requests[0].body.include_subscription_ids, [device]);
+    assert.equal([...f.campaigns.values()].filter(c => c.status === "created").length, 3);
+  });
+}
+
+test("slow preparation leaves budget for persistence and audit without dispatch", async t => {
+  const f = setup(t);
+  assert.equal(maxDuration, 60);
+  let clock = 0;
+  t.mock.method(performance, "now", () => (clock += 16000));
+  assert.equal((await send()).status, 503);
+  assert.equal(f.requests.length, 0);
+  assert.equal(f.campaigns.get(payload.operationId).status, "failed");
+  assert.equal(f.terminal[0].outcome, "failure");
+  assert.equal(f.logs.at(-1)[1].reason, "dispatch_deadline");
 });

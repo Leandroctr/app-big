@@ -16,7 +16,7 @@ type SendResult = {
   targetCount?: number;
 };
 
-export function AdminPushForm({ brand, estimate }: { brand: AdminIdentity; estimate: { test: number; testConfigured: boolean; all: number | null; incomplete: boolean } | null }) {
+export function AdminPushForm({ brand, estimate }: { brand: AdminIdentity; estimate: { test: number; testConfigured: boolean; all: null } | null }) {
   const [status, setStatus] = useState<SendStatus>({
     type: "idle",
     message: "",
@@ -123,8 +123,7 @@ export function AdminPushForm({ brand, estimate }: { brand: AdminIdentity; estim
 
       {!estimate?.test && <p>{estimate?.testConfigured === false
         ? "Aparelho de teste não configurado." : "Aparelho de teste indisponível."}</p>}
-      {!estimate?.all && <p>{estimate?.incomplete ? "Seleção incompleta. Envio geral bloqueado."
-        : estimate?.all === 0 ? "Nenhum destinatário elegível." : "Estimativa indisponível. Envio geral bloqueado."}</p>}
+      <p>Envio coletivo bloqueado até a proteção contra duplicidade e a reconciliação das pendências.</p>
       <div className="grid grid-cols-2 gap-3">
         <button
           className="min-h-12 rounded-lg border border-slate-300 bg-white px-4 text-sm font-bold text-slate-900 disabled:cursor-not-allowed disabled:opacity-60"
@@ -137,12 +136,11 @@ export function AdminPushForm({ brand, estimate }: { brand: AdminIdentity; estim
         </button>
         <button
           className="primary min-h-12 rounded-lg px-4 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-60"
-          disabled={isSending || !estimate?.all}
-          onClick={() => confirmSend("all")}
+          disabled
           onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); }}
           type="button"
         >
-          {isSending ? "Enviando..." : "Enviar para todos"}
+          Enviar para todos
         </button>
       </div>
 

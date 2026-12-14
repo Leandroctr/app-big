@@ -79,13 +79,6 @@ export async function selectRecipients(db: Database, scope: Scope, target: "test
 export async function estimatePush(db: Database, settings: AppSettings) {
   const { scope } = await pushScope(db, settings);
   if (!scope) return null;
-  const [test, all] = await Promise.all([
-    selectRecipients(db, scope, "test"), selectRecipients(db, scope, "all"),
-  ]);
-  return {
-    test: test.ids?.length ?? 0,
-    testConfigured: test.reason !== "test_missing",
-    all: all.ids?.length ?? (all.reason === "no_recipients" ? 0 : null),
-    incomplete: all.reason === "selection_incomplete",
-  };
+  const test = await selectRecipients(db, scope, "test");
+  return { test: test.ids?.length ?? 0, testConfigured: test.reason !== "test_missing", all: null };
 }

@@ -444,3 +444,7 @@ O campo `keyFingerprint` usa os primeiros oito caracteres hexadecimais do SHA-25
 | `sampling_or_empty` | Há amostragem, limiar, perda declarada, sinalização de ausência de dados ou falta de linha no resumo ou na taxa opcional. |
 
 Os motivos de leitura diferentes de `available` usam nível warn. Em um lote parcialmente aproveitável, `response_contract_mismatch` tem precedência sobre `sampling_or_empty`. Os recortes válidos continuam disponíveis. Os eventos registram apenas os campos listados. JSON da conta de serviço, chave privada, token, IDs, URLs, corpos, contagens e dados pessoais ficam fora dos logs.
+
+### A4.9.1 — Recusas antes do despacho
+
+`push_send_error` usa `origin_denied` para origem ou ambiente recusado, `collective_blocked` para bloqueio preventivo e `dispatch_deadline` para orçamento esgotado antes da chamada. Os dois primeiros incluem somente destino e motivo. Não registrar o Origin recebido. O último pode ocorrer após `push_send_started`, que indica preparação e não comprova contato com o provedor.

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { appConfig } from "@/lib/app-config";
 import { getAppSettings } from "@/lib/app-settings.server";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import { requireTenantAccess } from "@/lib/admin-identity.server";
@@ -10,10 +11,26 @@ import { normalizeOneSignalId } from "@/lib/request-security";
 import { pushScope, selectRecipients } from "@/lib/push-recipients.server";
 import { sendPushMessage } from "@/lib/push-provider.server";
 
+export const maxDuration = 60;
+
+function authorizedOrigin(request: Request) {
+  // Only the configured deployment origin. Never infer authority from forwarded headers.
+  if (process.env.VERCEL_ENV !== "production") return false;
+  try {
+    const url = new URL(appConfig.publicUrl);
+    return url.protocol === "https:" && !url.username && !url.password &&
+      request.headers.get("origin") === url.origin;
+  } catch {
+    return false;
+  }
+}
+
 const fields = new Set(["title", "message", "targetType", "targetUrl", "operationId"]);
 const invalid = () => NextResponse.json({ ok: false, error: "Dados ou destino inválidos." }, { status: 400 });
 
 export async function POST(request: Request) {
+  // Reserve 30s for OneSignal and 15s for persistence and final audit.
+  const dispatchDeadline = performance.now() + 15_000;
   const currentAdmin = await requireTenantAccess();
   if (!currentAdmin) return NextResponse.json({ ok: false, error: "Não autenticado." }, { status: 401 });
 
@@ -28,6 +45,19 @@ export async function POST(request: Request) {
   const title = payload.title.trim().slice(0, 120);
   const message = payload.message.trim().slice(0, 500);
   if (!title || !message) return invalid();
+
+  if (!authorizedOrigin(request)) {
+    logServerWarn("push_send_error", { targetType, reason: "origin_denied" });
+    return NextResponse.json({ ok: false, error: "Origem não autorizada." }, { status: 403 });
+  }
+  // The campaign PK only serializes identical UUIDs. No collective dispatch until
+  // the database enforces one open operation per tenant and OneSignal app.
+  if (targetType === "all") {
+    logServerWarn("push_send_error", { targetType, reason: "collective_blocked" });
+    return NextResponse.json({ ok: false,
+      error: "Envio coletivo bloqueado até a proteção contra duplicidade e a reconciliação das pendências.",
+    }, { status: 409 });
+  }
 
   const settings = await getAppSettings();
   const db = createSupabaseAdminClient();
@@ -94,12 +124,13 @@ export async function POST(request: Request) {
 
   logServerInfo("push_send_started", { ...context, recipientCount });
   const result = await sendPushMessage({
-    key: scope.key, appId: scope.appId, ids: selection.ids, operationId, title, message, targetUrl,
+    key: scope.key, appId: scope.appId, ids: selection.ids, operationId, title, message, targetUrl, dispatchDeadline,
   });
   const { state, notificationId } = result;
   const accepted = state === "accepted" || state === "partial";
   const log = state === "accepted" ? logServerInfo : logServerWarn;
-  log("push_send_onesignal_response", { ...context, recipientCount, ...result.diagnostics });
+  const expired = result.diagnostics.reason === "dispatch_deadline";
+  log(expired ? "push_send_error" : "push_send_onesignal_response", { ...context, recipientCount, ...result.diagnostics });
 
   let campaignPersisted = false;
   try {
@@ -130,6 +161,9 @@ export async function POST(request: Request) {
       notificationAccepted: state === "unknown" ? undefined : accepted,
     }),
   });
+  if (expired) {
+    return NextResponse.json({ ok: false, error: "Tempo de preparação excedido. Nenhuma chamada ao OneSignal." }, { status: 503 });
+  }
   if (state === "unknown" || !campaignPersisted || !audited) {
     const outcome = accepted ? "Mensagem aceita pelo OneSignal." :
       state === "unknown" ? "Resultado indeterminado." : "Mensagem recusada.";

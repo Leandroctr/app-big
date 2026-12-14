@@ -3,6 +3,7 @@ import { normalizeOneSignalId } from "@/lib/request-security";
 
 type PushRequest = {
   key: string; appId: string; ids: string[]; operationId: string;
+  dispatchDeadline: number;
   title: string; message: string; targetUrl: string;
 };
 
@@ -54,6 +55,7 @@ export async function sendPushMessage(input: PushRequest) {
         timedOut: signal.aborted, reason, providerErrorCategory, hasNotificationId },
     };
   }
+  if (start >= input.dispatchDeadline) return finish("rejected", "dispatch_deadline");
   try {
     const response = await fetch("https://api.onesignal.com/notifications", {
       method: "POST", redirect: "error", signal,
