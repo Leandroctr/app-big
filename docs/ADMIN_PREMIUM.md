@@ -175,3 +175,7 @@ O histórico usa `created` para operações a confirmar, `sent` para aceite e `f
 ## A4.9.1 — Restrição operacional vigente
 
 O painel mantém apenas o teste individual autorizado. Enviar para todos permanece desabilitado e a API recusa campanhas coletivas mesmo com nova confirmação. O histórico em `created` pode indicar preparação em andamento ou resultado incerto. Verifique auditoria e provedor antes de concluir ou repetir qualquer operação. Consultar a [proposta de reserva coletiva](PUSH_COLLECTIVE_PROPOSAL.md).
+
+## A5.4.2 — Confirmação coletiva
+
+Permanece o bloqueio preventivo. A interface preparada para ativação futura mostra conteúdo, destino e estimativa na confirmação. A prova expira em cinco minutos. Alteração da seleção ou versão exige nova revisão. Uma reserva pendente nunca expira automaticamente. Consultar [procedimento e reconciliação](PUSH_COLLECTIVE_PROPOSAL.md).

@@ -16,6 +16,7 @@ const payload = { title: "synthetic-title", message: "synthetic-text", targetTyp
 
 const modules = {
   "server-only": "",
+  "@/lib/push-dispatch-policy.server": "export const collectiveEnabled = () => globalThis.fixture.unlocked === true",
   "next/server": "export const NextResponse = Response",
   "@/lib/app-config": "export const appConfig = globalThis.pushTestConfig",
   "@/lib/app-settings": "export const extractHostname = value => new URL(value).hostname",
@@ -26,7 +27,7 @@ const modules = {
   "@/lib/admin-audit.server": [
     "export class AdminAuditUnavailableError extends Error {}",
     "export async function beginAdminAudit() { if (!globalThis.fixture.audit) throw new AdminAuditUnavailableError(); return {} }",
-    "export async function completeAdminAudit(_, input) { globalThis.fixture.terminal.push(input); return true }",
+    "export async function completeAdminAudit(_, input) { globalThis.fixture.terminal.push(input); return !globalThis.fixture.failAudit }",
   ].join("\n"),
 };
 globalThis.pushTestConfig = settings;
@@ -43,21 +44,24 @@ const loader = registerHooks({
 });
 const { POST, maxDuration } = await import("../app/api/push/send/route.ts");
 const { estimatePush, selectRecipients } = await import("../lib/push-recipients.server.ts");
+const { collectiveEnabled } = await import("../lib/push-dispatch-policy.server.ts");
+const { checkDispatch } = await import("../lib/push-dispatch.server.ts");
 loader.deregister();
 
 function setup(t) {
-  const saved = [process.env.ONESIGNAL_TEST_SUBSCRIPTION_ID, process.env.ONESIGNAL_REST_API_KEY, process.env.VERCEL_ENV];
+  const saved = [process.env.ONESIGNAL_TEST_SUBSCRIPTION_ID, process.env.ONESIGNAL_REST_API_KEY, process.env.VERCEL_ENV, process.env.PUSH_CONFIRMATION_SECRET];
+  process.env.PUSH_CONFIRMATION_SECRET = randomUUID();
   process.env.VERCEL_ENV = "production";
   process.env.ONESIGNAL_TEST_SUBSCRIPTION_ID = device;
   process.env.ONESIGNAL_REST_API_KEY = secret;
   t.after(() => {
-    for (const [index, name] of ["ONESIGNAL_TEST_SUBSCRIPTION_ID", "ONESIGNAL_REST_API_KEY", "VERCEL_ENV"].entries()) {
+    for (const [index, name] of ["ONESIGNAL_TEST_SUBSCRIPTION_ID", "ONESIGNAL_REST_API_KEY", "VERCEL_ENV", "PUSH_CONFIRMATION_SECRET"].entries()) {
       if (saved[index] === undefined) delete process.env[name];
       else process.env[name] = saved[index];
     }
   });
   const f = globalThis.fixture = {
-    admin: {}, audit: true, persistedApp: app, settings: { ...settings }, rows: [row], campaigns: new Map(),
+    admin: { authUserId: randomUUID() }, audit: true, persistedApp: app, settings: { ...settings }, rows: [row], campaigns: new Map(),
     logs: [], terminal: [], requests: [], reads: 0, pageSize: 10000,
     respond: () => Response.json({ id: notification }),
     db: { from(table) {
@@ -93,6 +97,8 @@ function setup(t) {
           const stored = f.campaigns.get(filters.id);
           assert.equal(filters.tenant_domain, stored.tenant_domain);
           assert.equal(filters.onesignal_app_id, stored.onesignal_app_id);
+          assert.equal(filters.status, "created");
+          assert.equal(filters.target_type, stored.target_type);
           Object.assign(stored, update);
           return { data: { id: filters.id } };
         },
@@ -200,7 +206,7 @@ test("general selector retains isolation, truncation detection and deduplication
     { ...row, onesignal_app_id: null, onesignal_id: randomUUID() },
     { ...row, permission_status: "denied", onesignal_id: randomUUID() }];
   const select = () => selectRecipients(f.db, { tenantDomain: tenant, appId: app }, "all");
-  assert.equal((await estimatePush(f.db, settings)).all, null);
+  assert.equal((await estimatePush(f.db, settings)).collective, false);
   assert.equal(f.reads, 1);
   f.pageSize = 2;
   assert.equal((await select()).reason, "selection_incomplete");
@@ -287,6 +293,7 @@ test("confirmation requires a real destination choice and a synchronous double-c
   const source = readFileSync("components/admin-push-form.tsx", "utf8");
   assert.doesNotMatch(source, /type="submit"|ONESIGNAL_TEST_SUBSCRIPTION_ID|include_subscription_ids/);
   assert.match(source, /onSubmit=\{event => event.preventDefault\(\)\}/);
+  assert.equal(collectiveEnabled(), false);
   assert.match(source, /operationId: crypto.randomUUID\(\)/);
   assert.match(source, /sending\.current = true;[\s\S]*void sendPush/);
   assert.match(source, /onClick=\{acceptSend\}/);
@@ -323,7 +330,7 @@ test("different simultaneous collective confirmations both fail closed before se
   assert.equal(f.reads, 0);
   assert.equal(f.campaigns.size, 0);
   assert.equal(f.requests.length, 0);
-  assert.match(readFileSync("components/admin-push-form.tsx", "utf8"), /disabled\s+onKeyDown|disabled\s+type="button"/);
+  assert.match(readFileSync("components/admin-push-form.tsx", "utf8"), /disabled=\{isSending \|\| !estimate\?\.collective\}/);
 });
 
 for (const reason of ["processing", "timeout", "http_503", "transport_error", "persistence_failed"]) {
@@ -352,4 +359,154 @@ test("slow preparation leaves budget for persistence and audit without dispatch"
   assert.equal(f.campaigns.get(payload.operationId).status, "failed");
   assert.equal(f.terminal[0].outcome, "failure");
   assert.equal(f.logs.at(-1)[1].reason, "dispatch_deadline");
+});
+
+
+// Simulate the RPC contract, including version changes on a successful reservation only.
+// The application has no environment or request switch for enabling collective dispatch.
+function collectiveFixture(t) {
+  const f = setup(t);
+  f.unlocked = true;
+  f.version = 9007199254740993n;
+  f.owner = null;
+  f.db.rpc = async (name, p) => {
+    assert.equal(p.p_app, app);
+    if (name === "push_dispatch_state") return { data: f.owner ? "busy" : String(f.version) };
+    assert.equal(p.p_tenant, tenant);
+    if (name === "reserve_push_dispatch") {
+      if (f.owner || p.p_expected !== String(f.version)) return { data: false };
+      if (f.campaigns.has(p.p_campaign)) return { error: { code: "23505" } };
+      if (f.failInsert) return { error: { code: "23502" } };
+      f.owner = p.p_campaign;
+      f.version++;
+      f.campaigns.set(f.owner, { tenant_domain: tenant, onesignal_app_id: app, target_type: "all", status: "created" });
+      if (f.lostReservation) throw new Error(secret);
+      return { data: true };
+    }
+    assert.equal(name, "release_push_dispatch");
+    assert.equal(p.p_campaign, f.owner);
+    assert.ok(["sent", "failed"].includes(f.campaigns.get(f.owner).status));
+    if (f.failRelease) return { data: false };
+    f.owner = null;
+    return { data: true };
+  };
+  return f;
+}
+
+async function prepareAll(operationId = randomUUID()) {
+  const draft = { targetType: "all", operationId, targetUrl: "https://shop.invalid/" };
+  const response = await send({ ...draft, prepare: true });
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.targetCount, 1);
+  assert.equal(result.targetUrl, draft.targetUrl);
+  assert.match(result.confirmation, /^\d+\.[a-f0-9]{64}$/);
+  assert.ok(!JSON.stringify(result).includes(device));
+  return { ...draft, confirmation: result.confirmation };
+}
+
+test("confirmation binds exact content, destination, audience, actor, operation and expiry", async t => {
+  const f = collectiveFixture(t);
+  const draft = await prepareAll();
+  for (const change of [{title:"changed"}, {message:"other"}, {targetUrl:"https://other.invalid/"},
+    {operationId:randomUUID()}, {confirmation:"bad"}, {confirmation:undefined}]) {
+    assert.equal((await send({...draft,...change})).status,409);
+  }
+  f.rows = [{ ...row, onesignal_id: other }];
+  assert.equal((await send(draft)).status,409);
+  f.rows = [row];
+  const original = f.admin;
+  f.admin = {authUserId:randomUUID()};
+  assert.equal((await send(draft)).status,409);
+  f.admin = original;
+  const later = Date.now() + 301000;
+  t.mock.method(Date,"now",()=>later);
+  assert.equal((await send(draft)).status,409);
+  delete process.env.PUSH_CONFIRMATION_SECRET;
+  assert.equal((await send(draft)).status,503);
+  assert.equal(f.campaigns.size,0);
+  assert.equal(f.requests.length,0);
+});
+
+test("concurrent confirmations with different UUIDs and stale dialogs after release", async t => {
+  const f = collectiveFixture(t);
+  const [a,b] = await Promise.all([prepareAll(),prepareAll()]);
+  const results = await Promise.all([send(a),send(b)]);
+  assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
+  assert.equal(f.owner,null);
+  assert.equal(f.version,9007199254740994n);
+  for (const old of [a,b]) assert.equal((await send(old)).status,409);
+  const id = f.requests[0].body.idempotency_key;
+  assert.equal((await send(await prepareAll(id))).status,409);
+  assert.equal(f.requests.length,1);
+  assert.equal((await send(await prepareAll())).status,200);
+  assert.equal(f.requests.length,2);
+});
+
+for (const failure of ["timeout","http_503","network","lostReservation","failUpdate","failRelease","failAudit"]) {
+  test("collective lock retained on " + failure + " without retries, individual unaffected",async t=>{
+    const f = collectiveFixture(t);
+    const draft = await prepareAll();
+    f[failure] = true;
+    if (failure==="timeout") {
+      t.mock.method(AbortSignal,"timeout",()=>AbortSignal.abort());
+      f.respond=({signal})=>{throw signal.reason};
+    }
+    if (failure==="http_503") f.respond=()=>Response.json({}, {status:503});
+    if (failure==="network") f.respond=()=>{throw new Error(secret)};
+    assert.equal((await send(draft)).status,f.lostReservation ? 503 : 502);
+    assert.equal(f.owner,draft.operationId);
+    assert.equal((await send({targetType:"all",prepare:true,operationId:randomUUID()})).status,409);
+    assert.equal(f.requests.length,f.lostReservation ? 0 : 1);
+    assert.ok(!JSON.stringify(f.logs).includes(draft.confirmation));
+    f.failUpdate = false;
+    f.failAudit = false;
+    f.respond = () => Response.json({ id: notification });
+    assert.equal((await send()).status, 200);
+    assert.equal(f.owner, draft.operationId);
+  });
+}
+
+test("insert failure does not dispatch and a definite rejection releases only its owner", async t=>{
+  const f=collectiveFixture(t);
+  f.failInsert=true;
+  assert.equal((await send(await prepareAll())).status,503);
+  assert.equal(f.owner,null);
+  assert.equal(f.requests.length,0);
+  f.failInsert=false;
+  f.respond=()=>Response.json({}, {status:403});
+  assert.equal((await send(await prepareAll())).status,502);
+  assert.equal(f.owner,null);
+  assert.equal(f.requests.length,1);
+});
+
+
+test("proof cannot cross tenant, app or version even with identical draft and audience", async t => {
+  const f = collectiveFixture(t);
+  const scope = { tenantDomain: tenant, appId: app };
+  const args = [f.admin.authUserId, payload, [device]];
+  const db = { rpc: async () => ({ data: String(f.version) }) };
+  const { confirmation } = await checkDispatch(db, scope, ...args, undefined, true);
+  for (const change of [{tenantDomain: "alias.invalid"}, {appId: other}]) {
+    assert.equal((await checkDispatch(db, { ...scope, ...change }, ...args, confirmation, false)).state, "stale");
+  }
+  assert.equal((await checkDispatch(db, scope, ...args, confirmation, false)).state, "verified");
+  f.version++;
+  assert.equal((await checkDispatch(db, scope, ...args, confirmation, false)).state, "stale");
+});
+
+test("migration restricts default grants, preserves campaigns DDL and reserves atomically", () => {
+  const base = "supabase/migrations/20261214180000_push_dispatch_locks";
+  const sql = readFileSync(base + ".sql", "utf8").toLowerCase();
+  const rollback = readFileSync("supabase/rollbacks/20261214180000_push_dispatch_locks.rollback.sql", "utf8").toLowerCase();
+  assert.doesNotMatch(sql + rollback, /(?:alter|drop) table public\.push_campaigns|create (?:unique )?index|security definer/);
+  assert.match(sql, /onesignal_app_id uuid primary key/);
+  assert.match(sql, /enable row level security/);
+  assert.match(sql, /revoke all on public\.push_dispatch_locks from public, anon, authenticated, service_role/);
+  assert.match(sql, /revoke all on function[\s\S]*from public, anon, authenticated, service_role/);
+  assert.equal(sql.match(/security invoker set search_path = ''/g).length, 3);
+  assert.match(sql, /version = version \+ 1[\s\S]*version = p_expected and open_campaign_id is null[\s\S]*insert into public\.push_campaigns/);
+  assert.match(sql, /l.onesignal_app_id = p_app and l.open_campaign_id = p_campaign/);
+  assert.match(rollback, /open_campaign_id is not null[\s\S]*raise exception[\s\S]*drop table public\.push_dispatch_locks/);
+  assert.doesNotMatch(rollback, /cascade|delete from/);
 });

@@ -413,7 +413,7 @@ O seed atual usa `on conflict (singleton_key) do nothing`. Para novos deploys, o
 
 ### Rollback disponível
 
-**Arquivo:** `supabase/migrations/002_add_tenant_domain_to_app_settings.rollback.sql`
+**Arquivo:** `supabase/rollbacks/002_add_tenant_domain_to_app_settings.rollback.sql`
 
 Remove o índice e a coluna. O sistema volta ao estado anterior (falha silenciosa em runtime). Usar somente se a migration causar problema inesperado.
 
@@ -471,7 +471,7 @@ O que preserva:
 
 ### Rollback disponível
 
-**Arquivo:** `supabase/migrations/002_add_tenant_domain_to_app_settings.rollback.sql`
+**Arquivo:** `supabase/rollbacks/002_add_tenant_domain_to_app_settings.rollback.sql`
 
 Remove índice e coluna. O sistema volta ao estado de falha silenciosa anterior.
 

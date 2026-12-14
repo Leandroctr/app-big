@@ -29,7 +29,7 @@ executada nao e desfeita automaticamente.
 
 A migration canonica e
 `supabase/migrations/20260915153506_admin_audit_logs.sql`. O rollback protegido
-e `supabase/migrations/20260915153506_admin_audit_logs.rollback.sql`.
+e `supabase/rollbacks/20260915153506_admin_audit_logs.rollback.sql`.
 
 O rollback recusa remover uma tabela nao vazia para preservar evidencia. A
 tabela tem RLS ativa, nenhuma policy, e remove todos os privilegios de

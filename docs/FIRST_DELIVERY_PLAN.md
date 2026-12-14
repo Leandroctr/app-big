@@ -218,7 +218,7 @@ existia no `supabase/schema.sql` daquele snapshot. O banco foi corrigido em
 2026-07-02 e o baseline versionado foi alinhado em 2026-09-01.
 
 **Arquivo de migration:** `supabase/migrations/002_add_tenant_domain_to_app_settings.sql`  
-**Arquivo de rollback:** `supabase/migrations/002_add_tenant_domain_to_app_settings.rollback.sql`
+**Arquivo de rollback:** `supabase/rollbacks/002_add_tenant_domain_to_app_settings.rollback.sql`
 
 **Contexto atual do banco (2026-06-29):**
 
@@ -248,7 +248,7 @@ existia no `supabase/schema.sql` daquele snapshot. O banco foi corrigido em
 - [ ] `GET /api/settings` retorna `source: database` — não reverificado ao vivo nesta etapa (confirmado indiretamente pelos dados do banco)
 - [x] Painel admin consegue salvar configurações sem erro 500 (evidenciado por `updated_at` recentes nas 4 linhas)
 
-**Rollback:** executar `supabase/migrations/002_add_tenant_domain_to_app_settings.rollback.sql`. Remove índice e coluna. O sistema volta ao estado de falha silenciosa anterior.
+**Rollback:** executar `supabase/rollbacks/002_add_tenant_domain_to_app_settings.rollback.sql`. Remove índice e coluna. O sistema volta ao estado de falha silenciosa anterior.
 
 **Referência completa:** `docs/TENANT_DOMAIN_AUDIT.md` — seção 8.
 

@@ -11,7 +11,7 @@ const migrationSource = readFileSync(
   "utf8",
 );
 const rollbackSource = readFileSync(
-  "supabase/migrations/006_scope_push_subscriptions_by_tenant.rollback.sql",
+  "supabase/rollbacks/006_scope_push_subscriptions_by_tenant.rollback.sql",
   "utf8",
 );
 

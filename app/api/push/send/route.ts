@@ -11,6 +11,9 @@ import { normalizeOneSignalId } from "@/lib/request-security";
 import { pushScope, selectRecipients } from "@/lib/push-recipients.server";
 import { sendPushMessage } from "@/lib/push-provider.server";
 
+import { collectiveEnabled } from "@/lib/push-dispatch-policy.server";
+import { checkDispatch, reserveDispatch, releaseDispatch } from "@/lib/push-dispatch.server";
+
 export const maxDuration = 60;
 
 function authorizedOrigin(request: Request) {
@@ -25,7 +28,7 @@ function authorizedOrigin(request: Request) {
   }
 }
 
-const fields = new Set(["title", "message", "targetType", "targetUrl", "operationId"]);
+const fields = new Set(["title", "message", "targetType", "targetUrl", "operationId", "prepare", "confirmation"]);
 const invalid = () => NextResponse.json({ ok: false, error: "Dados ou destino inválidos." }, { status: 400 });
 
 export async function POST(request: Request) {
@@ -42,6 +45,9 @@ export async function POST(request: Request) {
   if ((targetType !== "test" && targetType !== "all") || !operationId ||
       typeof payload.title !== "string" || typeof payload.message !== "string" ||
       (payload.targetUrl !== undefined && typeof payload.targetUrl !== "string")) return invalid();
+  const prepare = payload.prepare === true;
+  if (("prepare" in payload && (!prepare || "confirmation" in payload)) ||
+      (targetType === "test" && ("prepare" in payload || "confirmation" in payload))) return invalid();
   const title = payload.title.trim().slice(0, 120);
   const message = payload.message.trim().slice(0, 500);
   if (!title || !message) return invalid();
@@ -50,12 +56,10 @@ export async function POST(request: Request) {
     logServerWarn("push_send_error", { targetType, reason: "origin_denied" });
     return NextResponse.json({ ok: false, error: "Origem não autorizada." }, { status: 403 });
   }
-  // The campaign PK only serializes identical UUIDs. No collective dispatch until
-  // the database enforces one open operation per tenant and OneSignal app.
-  if (targetType === "all") {
+  if (targetType === "all" && !collectiveEnabled()) {
     logServerWarn("push_send_error", { targetType, reason: "collective_blocked" });
     return NextResponse.json({ ok: false,
-      error: "Envio coletivo bloqueado até a proteção contra duplicidade e a reconciliação das pendências.",
+      error: "Envio coletivo bloqueado. A liberação exige homologação e reconciliação das pendências.",
     }, { status: 409 });
   }
 
@@ -85,6 +89,24 @@ export async function POST(request: Request) {
   const targetUrl = resolvePushTargetUrl(payload.targetUrl?.trim(),
     [settings.platformUrl, settings.publicUrl, "/"], settings.publicUrl);
   const recipientCount = selection.ids.length;
+  const content = { operationId, title, message, targetUrl };
+  let expectedVersion: string | undefined;
+  if (targetType === "all") {
+    const check = await checkDispatch(db, scope, currentAdmin.authUserId, content, selection.ids, payload.confirmation, prepare);
+    if (check.state === "prepared") {
+      return NextResponse.json({ ok: true, confirmation: check.confirmation, targetCount: recipientCount, targetUrl },
+        { headers: { "Cache-Control": "no-store" } });
+    }
+    if (check.state !== "verified") {
+      const errors = {
+        busy: "Campanha em processamento ou pendente de reconciliação. Confira o histórico.",
+        stale: "Confirmação desatualizada. Confira o histórico e revise a campanha.",
+        unavailable: "Não foi possível verificar a proteção coletiva. Envio bloqueado.",
+      };
+      return NextResponse.json({ ok: false, error: errors[check.state] }, { status: check.state === "unavailable" ? 503 : 409 });
+    }
+    expectedVersion = check.version;
+  }
   const auditFields = { targetType, recipientCount };
   const attemptMetadata = sanitizePushAuditMetadata({ ...auditFields, campaignPersisted: false });
   let auditContext;
@@ -104,22 +126,32 @@ export async function POST(request: Request) {
   let reserved = false;
   let duplicate = false;
   try {
-    const { data, error } = await db.from("push_campaigns").insert({
-      id: operationId, title, message, target_url: targetUrl, target_type: targetType,
-      status: "created", recipient_count: recipientCount,
-      tenant_domain: scope.tenantDomain, onesignal_app_id: scope.appId,
-    }).select("id").single();
-    reserved = !error && data?.id === operationId;
-    duplicate = error?.code === "23505";
+    if (targetType === "all") {
+      if (expectedVersion !== undefined) {
+        const outcome = await reserveDispatch(db, scope, content, recipientCount, expectedVersion);
+        reserved = outcome === "reserved";
+        duplicate = outcome === "conflict";
+      }
+    } else {
+      const { data, error } = await db.from("push_campaigns").insert({
+        id: operationId, title, message, target_url: targetUrl, target_type: targetType,
+        status: "created", recipient_count: recipientCount,
+        tenant_domain: scope.tenantDomain, onesignal_app_id: scope.appId,
+      }).select("id").single();
+      reserved = !error && data?.id === operationId;
+      duplicate = error?.code === "23505";
+    }
   } catch {
     reserved = false;
   }
   if (!reserved) {
-    await completeAdminAudit(auditContext, { action: "push.failed", outcome: "failure", metadataJson: attemptMetadata });
+    await completeAdminAudit(auditContext, targetType === "all" && !duplicate
+      ? { action: "push.partial", outcome: "partial", metadataJson: attemptMetadata }
+      : { action: "push.failed", outcome: "failure", metadataJson: attemptMetadata });
     logServerWarn("push_send_error", { ...context, reason: duplicate ? "duplicate_confirmation" : "reservation_failed" });
     return NextResponse.json({ ok: false, error: duplicate
-      ? "Confirmação já processada ou em andamento. Confira o histórico antes de reenviar."
-      : "Não foi possível reservar a campanha. Nenhuma nova chamada ao provedor." }, { status: duplicate ? 409 : 503 });
+      ? "Confirmação já utilizada, desatualizada ou campanha pendente. Confira o histórico."
+      : "Reserva não confirmada. Confira o histórico antes de prosseguir. Nenhuma nova chamada ao provedor." }, { status: duplicate ? 409 : 503 });
   }
 
   logServerInfo("push_send_started", { ...context, recipientCount });
@@ -143,7 +175,7 @@ export async function POST(request: Request) {
       }),
       sent_at: accepted ? new Date().toISOString() : null,
     }).eq("id", operationId).eq("tenant_domain", scope.tenantDomain)
-      .eq("onesignal_app_id", scope.appId).select("id").single();
+      .eq("onesignal_app_id", scope.appId).eq("target_type", targetType).eq("status", "created").select("id").single();
     campaignPersisted = !error && data?.id === operationId;
   } catch {
     campaignPersisted = false;
@@ -161,6 +193,14 @@ export async function POST(request: Request) {
       notificationAccepted: state === "unknown" ? undefined : accepted,
     }),
   });
+  if (targetType === "all" && state !== "unknown" && campaignPersisted && audited) {
+    if (!await releaseDispatch(db, scope, operationId)) {
+      logServerWarn("push_send_error", { ...context, reason: "release_unconfirmed" });
+      return NextResponse.json({ ok: false, outcome: state, targetCount: recipientCount,
+        error: (accepted ? "Mensagem aceita." : "Mensagem não enviada.") +
+          " Liberação não confirmada. Confira o histórico e reconcilie antes de outro envio." }, { status: 502 });
+    }
+  }
   if (expired) {
     return NextResponse.json({ ok: false, error: "Tempo de preparação excedido. Nenhuma chamada ao OneSignal." }, { status: 503 });
   }
