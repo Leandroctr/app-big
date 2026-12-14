@@ -54,6 +54,12 @@
   line-height: 1.4;
 }
 
+.brand .tagline {
+  color: var(--install-tagline);
+  font-size: clamp(1rem, 4.25vw, 1.125rem);
+  text-wrap: balance;
+}
+
 .action {
   display: flex;
   align-items: center;

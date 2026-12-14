@@ -9,6 +9,7 @@ import {
   detectInstallPlatform,
   getInstallUrl,
   getReadableTextColor,
+  getTaglineColor,
   isIosSafari,
   isStandaloneMode,
 } from "../lib/pwa-install.ts";
@@ -24,6 +25,15 @@ const manifestSource = readFileSync("app/manifest.ts", "utf8");
 const serviceWorkerSource = readFileSync("public/sw.js", "utf8");
 const notificationBannerSource = readFileSync("components/notification-vip-banner.tsx", "utf8");
 const oneSignalInitializerSource = readFileSync("components/onesignal-initializer.tsx", "utf8");
+
+test("installation tagline uses the brand background and keeps the generic fallback", () => {
+  assert.equal(getTaglineColor("#061946"), "#ffffff");
+  assert.equal(getTaglineColor("#fff"), "#000000");
+  assert.equal(getTaglineColor("#F0F4FA"), "#000000");
+  assert.equal(getTaglineColor("#777777"), "#000000");
+  assert.equal(getTaglineColor("#757575"), "#ffffff");
+  assert.match(installComponentSource, /tagline \|\| "Central de instalação"/);
+});
 
 function launchPhase(overrides = {}) {
   return getLaunchPhase({

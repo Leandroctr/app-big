@@ -249,6 +249,12 @@ Registrar futuramente:
 
 ## 13. Central de Instalação — rota `/instalar`
 
+### V2.4 — Frase comercial por domínio
+
+O campo opcional `InstallBrand.tagline` em `lib/pwa-install-brand.ts` define a frase abaixo do logotipo. O BigPix usa “Seu bingo, a qualquer hora, em qualquer lugar.”. Se o campo estiver ausente, vazio ou contiver só espaços, a Central mantém “Central de instalação” e o estilo anterior. A frase é local ao PWA, sem consulta à landing.
+
+A frase usa peso 550 e tamanho responsivo de 16 a 18 px na escala padrão. A cor de maior contraste entre branco e preto é calculada pela luminância relativa do fundo da marca. Ao replicar, verificar também o gradiente renderizado. No BigPix, o menor contraste medido foi 16,22:1 em Chrome com perfis Android, iPhone e desktop nas larguras de 320, 375, 390, 430, 768 e 1280 px. Capturas locais em `out/a33-bigpix/`.
+
 Implementada em 2026-11-19 como referência white label, sem ativar modal global e
 sem alterar o launcher da raiz.
 
