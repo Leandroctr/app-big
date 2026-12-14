@@ -127,3 +127,7 @@ A suficiência do schema da A4.9 limita-se à idempotência por UUID. A API reto
 Após autenticação, MFA e validação do corpo, exigir `VERCEL_ENV=production` e Origin idêntico à origem HTTPS de `NEXT_PUBLIC_PUBLIC_URL`. O tenant derivado dessa configuração é conferido com settings e banco antes da seleção. Preview, ambiente ausente e Origin ausente ou nulo ficam bloqueados.
 
 O projeto Pro com Fluid Compute tem padrão de 300 s. A [duração da rota](https://vercel.com/docs/functions/configuring-functions/duration) é limitada a 60 s. A preparação inclui autenticação, consultas, auditoria e reserva. Se atingir 15 s, não iniciar chamada externa. O prazo de 30 s do OneSignal deixa margem nominal de 15 s para persistência e auditoria. As operações de banco podem exceder essa margem. Uma interrupção pode deixar a linha em `created`, tanto durante processamento quanto após resultado incerto. Verificar o término da execução e reconciliar com o provedor antes de liberar uma pendência. O tempo decorrido não comprova falha.
+
+## A5.4.2 — Decisão vigente
+
+A [trava por App ID](PUSH_COLLECTIVE_PROPOSAL.md) substitui o índice parcial da proposta anterior. A reserva incrementa a versão e insere a campanha na mesma transação. A interface só solicita preparação quando houver liberação futura no servidor. O coletivo permanece em HTTP 409. O teste individual homologado não usa a trava ou a chave de confirmação coletiva.

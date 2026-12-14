@@ -1,4 +1,16 @@
-# Handoff White Label V2.4 — 04/12/2026
+# Handoff White Label V2.4 — 14/12/2026
+
+## Estado vigente — piloto BigPix
+
+Nenhum aplicativo está em produção comercial. Para desenvolvimento, preparação e homologação técnica, usar exclusivamente Production da Vercel e o Supabase PWA-WL existentes. Não criar staging, bancos paralelos ou ambientes separados. Usar somente dados controlados e operações identificáveis em testes autorizados. Preservar CETEC, isolamento, credenciais, dados e demais marcas. Todo envio real exige autorização específica.
+
+- A3.2 e A3.4 publicaram o Admin Premium e a frase de instalação. A4.7 homologou a métrica agregada de inscrições Push ativas. Quantidades são dinâmicas.
+- A4.9.1 teve aprovação independente para publicar a proteção, com teste individual condicionado e coletivo bloqueado. A4.10 integrou o PR #27 na main `51067bf4275ab368e6a9f77b919e975b5a05bca7`. A5.2 configurou o aparelho autorizado e republicou o mesmo SHA em `dpl_xTwdm31RXGxpEw2ViWR7JwdqtwYn`, moline/app-big, pwa.app-bigpix.com.
+- A5.3 foi homologada por Leandro no iPhone com aplicativo fechado, despertar, tela bloqueada e abertura por toque. Testes 04 e 06 tiveram uma entrega, um clique e CTR de 100% após atualização. Sem correção de cliques. Os 403 históricos não se repetiram e sua causa continua indeterminada.
+- A5.4.1 identificou 21 campanhas BigPix, nenhuma em aberto e 17 tenants. A leitura da A5.4.2 confirmou os cinco pares de domínios da mesma marca e App ID, sem alterar registros.
+- Após a auditoria independente, a decisão aprovada na A5.4.2 substituiu o índice parcial por [trava por aplicativo](docs/PUSH_COLLECTIVE_PROPOSAL.md). Código e migration preparados para revisão. A migration e a concorrência real aguardam autorização. Sem liberação coletiva, merge ou publicação deste checkpoint. A auditoria anterior não aprova automaticamente o novo HEAD.
+
+## Histórico anterior — referências de ambiente superadas
 
 ## Ponto de parada
 

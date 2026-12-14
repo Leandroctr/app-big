@@ -448,3 +448,7 @@ Os motivos de leitura diferentes de `available` usam nível warn. Em um lote par
 ### A4.9.1 — Recusas antes do despacho
 
 `push_send_error` usa `origin_denied` para origem ou ambiente recusado, `collective_blocked` para bloqueio preventivo e `dispatch_deadline` para orçamento esgotado antes da chamada. Os dois primeiros incluem somente destino e motivo. Não registrar o Origin recebido. O último pode ocorrer após `push_send_started`, que indica preparação e não comprova contato com o provedor.
+
+### A5.4.2 — Reserva por aplicativo
+
+A preparação da confirmação não envia mensagem. Na tentativa coletiva, conflito confirmado registra falha, reserva sem confirmação registra auditoria parcial e impede despacho. A liberação sem confirmação registra `push_send_error` com motivo fixo `release_unconfirmed`. A auditoria terminal anterior documenta o resultado da campanha e não garante a liberação. Nunca registrar prova HMAC, chave de assinatura, audiência, entrada das RPCs ou corpo do provedor.

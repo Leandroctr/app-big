@@ -230,8 +230,7 @@ BigPix, embora sua estrutura final esteja no baseline comum.
 O baseline nunca deve ser executado sobre o PWA-WL compartilhado ou outro banco
 existente. Ele não cria tenants, não restaura usuários/dados e não recria
 `cetec_audit`; backups e evidências de remediação são específicos do ambiente.
-Qualquer prova dinâmica deve ocorrer primeiro em um Supabase local ou staging
-descartável, nunca em produção.
+Na V2.4, usar o PWA-WL existente para testes incrementais autorizados, com escopos sintéticos exclusivos e operações identificáveis. Não criar ambiente separado nem aplicar o baseline completo. A diretriz permanente de 14/12/2026 em AGENTS.md prevalece sobre referências históricas a staging.
 
 ### Migration M-7 no banco compartilhado existente
 
@@ -241,4 +240,3 @@ Ela deve ser aplicada uma única vez pelo app-big, somente depois de preflight
 read-only confirmar que `public.admin_audit_logs` não existe, testes locais
 verdes e rollback revisado. Validar RLS, zero policies e grants após a execução.
 Os outros cinco repositórios não devem receber migrations concorrentes.
-

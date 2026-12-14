@@ -23,7 +23,11 @@ Se algum documento estiver ausente, continuar normalmente.
 
 ## Regras do projeto
 
-Este projeto está em produção.
+### Diretriz operacional permanente — V2.4, 14/12/2026
+
+Nenhum aplicativo está em produção comercial. Production na Vercel e o Supabase PWA-WL existente são usados para desenvolvimento, preparação e homologação técnica. Esta diretriz substitui instruções anteriores que exigiam outro ambiente de testes.
+
+Usar a infraestrutura existente em testes autorizados, com dados controlados e operações identificáveis. Não criar staging adicional, bancos paralelos, projetos Supabase ou ambientes de homologação separados. Não reaplicar o baseline no banco existente. Manter CETEC, isolamento dos tenants, credenciais, integridade dos dados e das demais marcas. Nenhum envio a destinatários reais sem autorização específica. Um piloto BigPix não autoriza replicação nas demais marcas.
 
 Nenhuma alteração estrutural pode ser feita sem aprovação.
 

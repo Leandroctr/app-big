@@ -1468,3 +1468,7 @@ passo operacional seguro e enviar uma unica ligacao magica oficial para a
 identidade existente. Ela sera aceita apenas se o `auth_user_id` continuar
 vinculado a um administrador ativo; depois de definir a senha, o usuario devera
 entrar novamente e concluir o TOTP para atingir AAL2.
+
+### A5.4.2 — Decisão de arquitetura de 14/12/2026
+
+O parecer independente substituiu o índice parcial em campanhas por reserva versionada em tabela própria por App ID. A estrutura de campanhas permanece intacta. Ver [proposta vigente e limitações](PUSH_COLLECTIVE_PROPOSAL.md). O piloto BigPix continua com bloqueio operacional. A preparação dos artefatos não constitui certificação CETEC nem comprovação da concorrência em banco.

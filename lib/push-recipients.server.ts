@@ -1,4 +1,5 @@
 import "server-only";
+import { collectiveEnabled } from "@/lib/push-dispatch-policy.server";
 import { createHash } from "node:crypto";
 import { appConfig } from "@/lib/app-config";
 import { extractHostname, type AppSettings } from "@/lib/app-settings";
@@ -80,5 +81,5 @@ export async function estimatePush(db: Database, settings: AppSettings) {
   const { scope } = await pushScope(db, settings);
   if (!scope) return null;
   const test = await selectRecipients(db, scope, "test");
-  return { test: test.ids?.length ?? 0, testConfigured: test.reason !== "test_missing", all: null };
+  return { test: test.ids?.length ?? 0, testConfigured: test.reason !== "test_missing", collective: collectiveEnabled() };
 }
