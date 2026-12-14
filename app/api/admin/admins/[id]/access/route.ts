@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireSuperAdmin } from "@/lib/admin-identity.server";
+import { hasPendingAdminMfaForTenant, requireSuperAdmin } from "@/lib/admin-identity.server";
 import { listTenantDomains } from "@/lib/admin-directory.server";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import { logServerError, logServerInfo } from "@/lib/logger/server";
@@ -27,6 +27,9 @@ export async function PATCH(
   const currentAdmin = await requireSuperAdmin();
 
   if (!currentAdmin) {
+    if (await hasPendingAdminMfaForTenant()) {
+      return NextResponse.json({ ok: false, error: "MFA necessario." }, { status: 401 });
+    }
     return forbiddenResponse;
   }
 

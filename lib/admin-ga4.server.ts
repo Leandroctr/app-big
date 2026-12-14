@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createHash, sign } from "node:crypto";
+import { logServerInfo, logServerWarn } from "@/lib/logger/server";
 
 const tokenUrl = "https://oauth2.googleapis.com/token";
 const reportsUrl = "https://analyticsdata.googleapis.com/v1beta/properties/";
@@ -61,21 +62,55 @@ function attributionList(value: unknown) {
   return value as string[];
 }
 
-function scopeFor(context: Ga4Context) {
+type ScopeReason = "config_missing" | "tenant_mismatch" | "host_invalid" | "property_invalid" |
+  "stream_invalid" | "credential_invalid" | "attribution_invalid" | "time_zone_invalid" | "credential_signing_error";
+
+const validScopeChecks = {
+  configPresent: true, tenantMatches: true, hostValid: true,
+  propertyValid: true, streamValid: true, credentialValid: true,
+} satisfies Record<string, boolean>;
+
+function rejectScope(reason: ScopeReason, checks: Partial<Record<keyof typeof validScopeChecks, boolean>> = {}) {
+  logServerInfo("admin_ga4_report_scope", { ...validScopeChecks, ...checks, reason });
+  return null;
+}
+
+function serviceAccount(credentials: string | undefined) {
+  if (!credentials) return null;
   try {
-    const tenant = context.tenant;
-    const publicUrl = new URL(context.publicUrl);
-    const { GA4_ADMIN_TENANT_DOMAIN: configuredTenant, GA4_ADMIN_PROPERTY_ID: property,
-      GA4_ADMIN_STREAM_ID: stream, GA4_ADMIN_LANDING_HOST: host, GA4_ADMIN_SERVICE_ACCOUNT_JSON: credentials,
-      GA4_ADMIN_TIME_ZONE: timeZone = "America/Sao_Paulo", GA4_ADMIN_INSTALL_KEY_EVENT_SINCE: keyEventSince } = process.env;
-    if (!tenant || tenant !== configuredTenant || publicUrl.hostname !== tenant || publicUrl.protocol !== "https:" ||
-        publicUrl.username || publicUrl.password || !property || !stream ||
-        !/^[1-9]\d{0,19}$/.test(property) || !/^[1-9]\d{0,19}$/.test(stream) || !credentials || !host ||
-        !/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i.test(host)) return null;
     const service = record(JSON.parse(credentials));
     if (service.type !== "service_account" || typeof service.client_email !== "string" ||
         !/^[a-z0-9._-]+@[a-z0-9.-]+\.gserviceaccount\.com$/i.test(service.client_email) ||
         typeof service.private_key !== "string" || !service.private_key.startsWith("-----BEGIN PRIVATE KEY-----")) return null;
+    return { email: service.client_email, privateKey: service.private_key };
+  } catch {
+    return null;
+  }
+}
+
+function scopeFor(context: Ga4Context) {
+  const tenant = context.tenant;
+  const publicUrl = URL.parse(context.publicUrl);
+  const { GA4_ADMIN_TENANT_DOMAIN: configuredTenant, GA4_ADMIN_PROPERTY_ID: property,
+    GA4_ADMIN_STREAM_ID: stream, GA4_ADMIN_LANDING_HOST: host, GA4_ADMIN_SERVICE_ACCOUNT_JSON: credentials,
+    GA4_ADMIN_TIME_ZONE: timeZone = "America/Sao_Paulo", GA4_ADMIN_INSTALL_KEY_EVENT_SINCE: keyEventSince } = process.env;
+  const service = serviceAccount(credentials);
+  const configPresent = Boolean(configuredTenant && property && stream && host && credentials);
+  const tenantMatches = Boolean(tenant && tenant === configuredTenant && publicUrl?.hostname === tenant);
+  const hostValid = Boolean(publicUrl?.protocol === "https:" && !publicUrl.username && !publicUrl.password &&
+    host && /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i.test(host));
+  const propertyValid = Boolean(property && /^[1-9]\d{0,19}$/.test(property));
+  const streamValid = Boolean(stream && /^[1-9]\d{0,19}$/.test(stream));
+  const credentialValid = Boolean(service);
+  const checks = { configPresent, tenantMatches, hostValid, propertyValid, streamValid, credentialValid };
+  if (!configuredTenant || !property || !stream || !host || !credentials) return rejectScope("config_missing", checks);
+  if (!hostValid) return rejectScope("host_invalid", checks);
+  if (!tenant || !tenantMatches) return rejectScope("tenant_mismatch", checks);
+  if (!propertyValid) return rejectScope("property_invalid", checks);
+  if (!streamValid) return rejectScope("stream_invalid", checks);
+  if (!service) return rejectScope("credential_invalid", checks);
+
+  try {
     const attribution = record(JSON.parse(process.env.GA4_ADMIN_ATTRIBUTION || "{}"));
     const sources = [...new Set(["(direct)", "(not set)", "google", "bing", "duckduckgo", ...attributionList(attribution.sources)])];
     const media = [...new Set(["(none)", "(not set)", "organic", "referral", "email", "social", ...attributionList(attribution.media)])];
@@ -83,21 +118,61 @@ function scopeFor(context: Ga4Context) {
     return {
       tenant, property, stream, host: host.toLowerCase(), timeZone, sources, media, campaigns,
       keyEventSince: keyEventSince && dateValue(keyEventSince) !== null ? keyEventSince : null,
-      email: service.client_email,
-      privateKey: service.private_key,
+      ...service,
       fingerprint: createHash("sha256").update(credentials).digest("hex"),
     };
   } catch {
-    return null;
+    return rejectScope("attribution_invalid", checks);
   }
 }
 
 type Scope = NonNullable<ReturnType<typeof scopeFor>>;
+type Endpoint = "token" | "batchRunReports" | "runReport";
+type ResponseIssue = "response_contract_mismatch" | "sampling_or_empty";
+type ReadReason = ResponseIssue | "token_http_error" | "report_http_error" | "timeout" |
+  "transport_error" | "response_json_error" | "available";
 
-async function post(url: string, body: string, headers: HeadersInit, signal: AbortSignal) {
-  const response = await fetch(url, { method: "POST", body, headers, signal, cache: "no-store", redirect: "error" });
-  if (!response.ok) throw new Error("GA4 request unavailable");
-  return record(await response.json());
+async function post<T>(
+  endpoint: Endpoint,
+  url: string,
+  body: string,
+  headers: HeadersInit,
+  signal: AbortSignal,
+  parse: (data: Record<string, unknown>, reject: (issue?: ResponseIssue) => null) => T,
+) {
+  const startedAt = performance.now();
+  let httpStatus: number | null = null;
+  let reason: ReadReason = "transport_error";
+  let responseIssue: ResponseIssue | undefined;
+  const reject = (issue: ResponseIssue = "response_contract_mismatch") => {
+    if (!responseIssue || issue === "response_contract_mismatch") responseIssue = issue;
+    return null;
+  };
+
+  try {
+    const response = await fetch(url, { method: "POST", body, headers, signal, cache: "no-store", redirect: "error" });
+    httpStatus = response.status;
+    if (!response.ok) {
+      reason = endpoint === "token" ? "token_http_error" : "report_http_error";
+      return null;
+    }
+    reason = "response_json_error";
+    const data = record(await response.json());
+    reason = "response_contract_mismatch";
+    const result = parse(data, reject);
+    reason = responseIssue ?? "available";
+    return result;
+  } catch {
+    if (signal.aborted) reason = "timeout";
+    return null;
+  } finally {
+    const metadata = {
+      endpoint, httpStatus, durationMs: Math.round(performance.now() - startedAt),
+      timedOut: signal.aborted, reason,
+    };
+    if (reason === "available") logServerInfo("admin_ga4_report_read", metadata);
+    else logServerWarn("admin_ga4_report_read", metadata);
+  }
 }
 
 async function accessToken(scope: Scope, signal: AbortSignal) {
@@ -107,12 +182,19 @@ async function accessToken(scope: Scope, signal: AbortSignal) {
     iss: scope.email, scope: readonlyScope, aud: tokenUrl, iat: now, exp: now + 300,
   };
   const jwt = `${encode({ alg: "RS256", typ: "JWT" })}.${encode(claims)}`;
-  const assertion = `${jwt}.${sign("RSA-SHA256", Buffer.from(jwt), scope.privateKey).toString("base64url")}`;
+  let signature: Buffer;
+  try {
+    signature = sign("RSA-SHA256", Buffer.from(jwt), scope.privateKey);
+  } catch {
+    return rejectScope("credential_signing_error", { credentialValid: false });
+  }
+  const assertion = `${jwt}.${signature.toString("base64url")}`;
   const body = new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion });
-  const token = await post(tokenUrl, body.toString(), { "Content-Type": "application/x-www-form-urlencoded" }, signal);
-  if (token.token_type !== "Bearer" || typeof token.access_token !== "string" ||
-      !/^[A-Za-z0-9._~-]+$/.test(token.access_token)) throw new Error("Invalid GA4 token");
-  return token.access_token;
+  return post("token", tokenUrl, body.toString(), { "Content-Type": "application/x-www-form-urlencoded" }, signal, (token, reject) => {
+    if (token.token_type !== "Bearer" || typeof token.access_token !== "string" ||
+        !/^[A-Za-z0-9._~-]+$/.test(token.access_token)) return reject();
+    return token.access_token;
+  });
 }
 
 function filter(fieldName: string, values: readonly string[]): Filter {
@@ -134,29 +216,30 @@ function request(report: Report, scope: Scope, range: Range) {
   };
 }
 
-function reportRows(value: unknown, report: Report, timeZone: string): Row[] | null {
+function reportRows(value: unknown, report: Report, timeZone: string, reject: (issue?: ResponseIssue) => null): Row[] | null {
   const response = record(value);
   const metadata = record(response.metadata);
-  if (metadata.timeZone !== timeZone || metadata.subjectToThresholding || metadata.dataLossFromOtherRow ||
-      metadata.emptyReason || (Array.isArray(metadata.samplingMetadatas) && metadata.samplingMetadatas.length)) return null;
+  if (metadata.timeZone !== timeZone) return reject();
+  if (metadata.subjectToThresholding || metadata.dataLossFromOtherRow ||
+      metadata.emptyReason || (Array.isArray(metadata.samplingMetadatas) && metadata.samplingMetadatas.length)) return reject("sampling_or_empty");
   const namesMatch = (value: unknown, names: string[]) => names.length === 0 && value === undefined ||
     Array.isArray(value) && value.length === names.length && names.every((name, index) => record(value[index]).name === name);
-  if (!namesMatch(response.dimensionHeaders, report.dimensions) || !namesMatch(response.metricHeaders, report.metrics)) return null;
+  if (!namesMatch(response.dimensionHeaders, report.dimensions) || !namesMatch(response.metricHeaders, report.metrics)) return reject();
   const count = response.rowCount;
   const rows = response.rows ?? [];
   if (typeof count !== "number" || !Number.isSafeInteger(count) || count < 0 || (!report.top && count > report.limit) ||
-      !Array.isArray(rows) || rows.length !== Math.min(count, report.limit)) return null;
+      !Array.isArray(rows) || rows.length !== Math.min(count, report.limit)) return reject();
   const parsed: Row[] = [];
   for (const row of rows) {
     const { dimensionValues = [], metricValues } = record(row);
     if (!Array.isArray(dimensionValues) || !Array.isArray(metricValues) ||
-        dimensionValues.length !== report.dimensions.length || metricValues.length !== report.metrics.length) return null;
+        dimensionValues.length !== report.dimensions.length || metricValues.length !== report.metrics.length) return reject();
     const labels = dimensionValues.map(cell => record(cell).value);
     const numbers = metricValues.map(cell => record(cell).value);
     if (!labels.every((label): label is string => typeof label === "string") ||
         !numbers.every((value, index) => typeof value === "string" && (report.metrics[index] === "sessionKeyEventRate:install_click"
           ? /^(?:0(?:\.\d+)?|1(?:\.0+)?)$/.test(value)
-          : /^\d+$/.test(value) && Number.isSafeInteger(Number(value))))) return null;
+          : /^\d+$/.test(value) && Number.isSafeInteger(Number(value))))) return reject();
     parsed.push({ labels, values: numbers.map(Number) });
   }
   return parsed;
@@ -192,6 +275,7 @@ async function load(scope: Scope, range: Range): Promise<Ga4Result | null> {
   const signal = AbortSignal.timeout(limits.timeout);
   try {
     const token = await accessToken(scope, signal);
+    if (!token) return null;
     const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
     const base = reportsUrl + scope.property;
     const summary: Report = { dimensions: [], metrics: ["sessions", "activeUsers"], filters: [], limit: 1 };
@@ -204,31 +288,42 @@ async function load(scope: Scope, range: Range): Promise<Ga4Result | null> {
       filters: [filter("sessionManualCampaignName", scope.campaigns)], limit: 10, top: true };
     const reports = [summary, trend, traffic, device, ...(scope.campaigns.length ? [campaign] : [])];
     const body = JSON.stringify({ requests: reports.map(report => request(report, scope, range)) });
-    const batch = await post(base + ":batchRunReports", body, headers, signal);
-    if (!Array.isArray(batch.reports) || batch.reports.length !== reports.length) return null;
-    const [totalRows, eventRows, trafficRows, deviceRows, campaignRows = null] =
-      reports.map((report, index) => reportRows((batch.reports as unknown[])[index], report, scope.timeZone));
-    const first = totalRows?.[0]?.values;
-    const totals = first ? { sessions: first[0], activeUsers: first[1] } : null;
-    const landingEvents = interpretEvents(eventRows, range);
-    const sources = breakdown(trafficRows, [scope.sources, scope.media]);
-    const campaigns = breakdown(campaignRows, [scope.campaigns]);
-    const deviceBreakdown = breakdown(deviceRows, [devices]);
-    if (!totals && !landingEvents && !sources && !campaigns && !deviceBreakdown) return null;
+    const batch = await post("batchRunReports", base + ":batchRunReports", body, headers, signal, (data, reject) => {
+      const rawReports = data.reports;
+      if (!Array.isArray(rawReports) || rawReports.length !== reports.length) return reject();
+      const [totalRows, eventRows, trafficRows, deviceRows, campaignRows = null] =
+        reports.map((report, index) => reportRows(rawReports[index], report, scope.timeZone, reject));
+      const first = totalRows?.[0]?.values;
+      const totals = first ? { sessions: first[0], activeUsers: first[1] } : null;
+      const landingEvents = interpretEvents(eventRows, range);
+      const sources = breakdown(trafficRows, [scope.sources, scope.media]);
+      const campaigns = breakdown(campaignRows, [scope.campaigns]);
+      const deviceBreakdown = breakdown(deviceRows, [devices]);
+      if ((eventRows && !landingEvents) || (trafficRows && !sources) ||
+          (campaignRows && !campaigns) || (deviceRows && !deviceBreakdown)) reject();
+      if (totalRows?.length === 0) reject("sampling_or_empty");
+      if (!totals && !landingEvents && !sources && !campaigns && !deviceBreakdown) return null;
+      return { totals, events: landingEvents, sources, campaigns, devices: deviceBreakdown };
+    });
+    if (!batch) return null;
 
     let installIntentRate: number | null = null;
-    if (totals?.sessions && scope.keyEventSince && scope.keyEventSince <= range.startDate) {
+    const sessions = batch.totals?.sessions;
+    if (sessions && scope.keyEventSince && scope.keyEventSince <= range.startDate) {
       const rate: Report = { ...summary, metrics: ["sessions", "sessionKeyEventRate:install_click"] };
       try {
-        const rawRate = await post(base + ":runReport", JSON.stringify(request(rate, scope, range)), headers, signal);
-        const values = reportRows(rawRate, rate, scope.timeZone)?.[0]?.values;
-        if (values?.[0] === totals.sessions) installIntentRate = values[1];
+        installIntentRate = await post("runReport", base + ":runReport", JSON.stringify(request(rate, scope, range)), headers, signal, (data, reject) => {
+          const rows = reportRows(data, rate, scope.timeZone, reject);
+          if (!rows) return null;
+          const values = rows[0]?.values;
+          if (!values) return reject("sampling_or_empty");
+          return values[0] === sessions ? values[1] : reject();
+        });
       } catch {
         // The optional key event rate must not hide the rest of the report.
       }
     }
-    return { range, timeZone: scope.timeZone, updatedAt: Date.now(), totals, events: landingEvents,
-      sources, campaigns, devices: deviceBreakdown, installIntentRate };
+    return { range, timeZone: scope.timeZone, updatedAt: Date.now(), ...batch, installIntentRate };
   } catch {
     return null;
   }
@@ -239,7 +334,7 @@ export async function getGa4Landing(context: Ga4Context, period: Ga4Period) {
   if (!scope) return null;
   const now = Date.now();
   let range: Range;
-  try { range = rangeFor(getGa4Period(period), scope.timeZone, now); } catch { return null; }
+  try { range = rangeFor(getGa4Period(period), scope.timeZone, now); } catch { return rejectScope("time_zone_invalid"); }
   const key = JSON.stringify([scope.tenant, scope.property, scope.stream, scope.host, scope.timeZone, scope.fingerprint,
     scope.sources, scope.media, scope.campaigns, scope.keyEventSince, range]);
   const existing = cache.get(key);

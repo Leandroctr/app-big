@@ -1,15 +1,18 @@
 import "server-only";
 
 import { createHash } from "node:crypto";
+import { logServerInfo, logServerWarn } from "@/lib/logger/server";
 import { normalizeOneSignalId } from "@/lib/request-security";
 
 const apiOrigin = "https://api.onesignal.com";
 const dayMs = 86_400_000;
 const refreshMs = 5 * 60_000;
-const timeoutMs = 1500;
+const timeoutMs = 3000;
+const maxErrorBodyBytes = 2048;
 const cache = new Map<string, { expires: number; value: Promise<unknown> }>();
 
-type Scope = { appId: string; origin: string; key: string; cacheKey: string };
+type Scope = { appId: string; origin: string; key: string; keyFingerprint: string; cacheKey: string };
+type ProviderErrorCategory = "invalid_key" | "app_permission" | "other";
 type Timed = { updatedAt: number };
 type Stock = Timed & { active: number | null };
 type Report = Timed & { delivered: number | null; clicks: number | null; ctr: number | null };
@@ -41,36 +44,102 @@ function origin(value: unknown) {
 
 function getScope(config: OneSignalMetricsConfig): Scope | null {
   const key = process.env.ONESIGNAL_REST_API_KEY;
-  if (process.env.ONESIGNAL_ADMIN_METRICS_ENABLED !== "true" || !key) return null;
+  const keyHash = key ? createHash("sha256").update(key).digest("hex") : "";
+  const keyFingerprint = keyHash.slice(0, 8);
+  const flagEnabled = process.env.ONESIGNAL_ADMIN_METRICS_ENABLED === "true";
   const appId = normalizeOneSignalId(config.settingsAppId);
   const publicOrigin = origin(config.publicUrl);
-  if (!appId || appId !== normalizeOneSignalId(config.deploymentAppId) || !publicOrigin ||
-      new URL(publicOrigin).hostname !== config.tenant) return null;
+  const appIdMatches = !!appId && appId === normalizeOneSignalId(config.deploymentAppId);
+  const tenantMatches = !!publicOrigin && new URL(publicOrigin).hostname === config.tenant;
+  if (!flagEnabled || !key || !appId || !appIdMatches || !publicOrigin || !tenantMatches) {
+    logServerInfo("admin_onesignal_metrics_scope", {
+      flagEnabled, credentialPresent: !!key, originValid: !!publicOrigin, appIdMatches, tenantMatches,
+      ...(key ? { keyFingerprint } : {}),
+      reason: !flagEnabled ? "flag_disabled" : !key ? "credential_missing" :
+        !appId ? "settings_app_id_invalid" : !appIdMatches ? "deployment_app_id_mismatch" :
+        !publicOrigin ? "public_origin_invalid" : "tenant_mismatch",
+    });
+    return null;
+  }
 
-  const keyHash = createHash("sha256").update(key).digest("hex");
-  return { appId, origin: publicOrigin, key, cacheKey: `${publicOrigin}:${appId}:${keyHash}` };
+  return { appId, origin: publicOrigin, key, keyFingerprint, cacheKey: `${publicOrigin}:${appId}:${keyHash}` };
 }
 
 function aggregateCount(value: unknown) {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
 }
 
-async function readAggregate<T>(scope: Scope, path: string, parse: (value: Record<string, unknown>) => T | null) {
+async function categorizeProviderError(response: Response): Promise<ProviderErrorCategory> {
+  const reader = response.body?.getReader();
+  if (!reader) return "other";
+
+  const decoder = new TextDecoder();
+  let remaining = maxErrorBodyBytes;
+  let prefix = "";
+  try {
+    while (remaining > 0) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = value.subarray(0, remaining);
+      prefix += decoder.decode(chunk, { stream: true });
+      remaining -= chunk.byteLength;
+    }
+  } catch {
+    return "other";
+  } finally {
+    void reader.cancel().catch(() => {});
+  }
+
+  if (/permission/i.test(prefix)) return "app_permission";
+  if (/valid API key|authorization/i.test(prefix)) return "invalid_key";
+  return "other";
+}
+
+async function readAggregate<T extends object>(
+  scope: Scope,
+  endpoint: "app" | "message",
+  path: string,
+  parse: (value: Record<string, unknown>) => T | string,
+) {
+  const startedAt = performance.now();
+  const signal = AbortSignal.timeout(timeoutMs);
+  let httpStatus: number | undefined;
+  let phase = "transport";
+  function finish(result: T | string, providerErrorCategory?: ProviderErrorCategory): T | null {
+    const reason = typeof result === "string" ? result :
+      endpoint === "app" && "active" in result && result.active === null
+        ? "response_active_count_missing_or_invalid" : "available";
+    const metadata = {
+      endpoint, flagEnabled: true, credentialPresent: true, originValid: true,
+      appIdMatches: true, tenantMatches: true, httpStatus,
+      keyFingerprint: scope.keyFingerprint,
+      ...(providerErrorCategory ? { providerErrorCategory } : {}),
+      durationMs: Math.round(performance.now() - startedAt),
+      timedOut: signal.aborted,
+      reason,
+    };
+    if (reason === "available") logServerInfo("admin_onesignal_metrics_read", metadata);
+    else logServerWarn("admin_onesignal_metrics_read", metadata);
+    return typeof result === "string" ? null : result;
+  }
   try {
     const response = await fetch(new URL(path, apiOrigin), {
       method: "GET",
       headers: { Authorization: `Key ${scope.key}`, "Content-Type": "application/json" },
       cache: "no-store",
       redirect: "error",
-      signal: AbortSignal.timeout(timeoutMs),
+      signal,
     });
-    if (!response.ok) return null;
+    httpStatus = response.status;
+    if (!response.ok) return finish("http_error", await categorizeProviderError(response));
+    phase = "response_json";
     const data: unknown = await response.json();
-    return data && typeof data === "object" && !Array.isArray(data)
+    phase = "response_contract";
+    return finish(data && typeof data === "object" && !Array.isArray(data)
       ? parse(data as Record<string, unknown>)
-      : null;
+      : "response_not_object");
   } catch {
-    return null;
+    return finish(signal.aborted ? "timeout" : phase + "_error");
   }
 }
 
@@ -93,13 +162,16 @@ function cached<T>(key: string, read: () => Promise<T | null>): Promise<T | null
 }
 
 function readWebApp(scope: Scope): Promise<Stock | null> {
-  return cached(`${scope.cacheKey}:app`, () => readAggregate(scope, `/apps/${scope.appId}`, app => {
-    if (normalizeOneSignalId(app.id) !== scope.appId) return null;
+  return cached(`${scope.cacheKey}:app`, () => readAggregate(scope, "app", `/apps/${scope.appId}`, app => {
+    if (normalizeOneSignalId(app.id) !== scope.appId) return "response_app_id_mismatch";
     const webOrigins = [app.chrome_web_origin, app.safari_site_origin].filter(Boolean);
-    if (!webOrigins.length || webOrigins.some(value => origin(value) !== scope.origin)) return null;
+    if (!webOrigins.length) return "response_web_origin_missing";
+    if (webOrigins.some(value => origin(value) !== scope.origin)) return "response_web_origin_mismatch";
     const push = (app.channels as { push?: { enabled?: unknown; platforms?: unknown } } | null)?.push;
-    if (push?.enabled !== true || !Array.isArray(push.platforms) ||
-        !push.platforms.length || push.platforms.some(platform => platform !== "web")) return null;
+    if (!push) return "response_push_channel_missing";
+    if (push.enabled !== true) return "response_push_not_enabled";
+    if (!Array.isArray(push.platforms) || !push.platforms.length) return "response_push_platforms_missing_or_invalid";
+    if (push.platforms.some(platform => platform !== "web")) return "response_push_platforms_not_web_only";
     return { active: aggregateCount(app.messageable_players), updatedAt: Date.now() };
   }));
 }
@@ -123,11 +195,12 @@ export async function getOneSignalCampaignReports(config: OneSignalMetricsConfig
   if (!candidates.length || !await readWebApp(scope)) return new Map<string, Report | null>();
   const reports = await Promise.all(candidates.map(async ({ campaignId, id }) => {
     const report = await cached(`${scope.cacheKey}:message:${id}`, () =>
-      readAggregate(scope, `/notifications/${id}?app_id=${scope.appId}`, message => {
-        if (normalizeOneSignalId(message.id) !== id || normalizeOneSignalId(message.app_id) !== scope.appId) return null;
+      readAggregate(scope, "message", `/notifications/${id}?app_id=${scope.appId}`, message => {
+        if (normalizeOneSignalId(message.id) !== id) return "response_message_id_mismatch";
+        if (normalizeOneSignalId(message.app_id) !== scope.appId) return "response_app_id_mismatch";
         const delivered = aggregateCount(message.successful);
         const clicks = aggregateCount(message.converted);
-        if (delivered === null && clicks === null) return null;
+        if (delivered === null && clicks === null) return "response_message_counts_invalid";
         return {
           delivered,
           clicks,

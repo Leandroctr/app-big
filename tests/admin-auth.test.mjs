@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
+import { isAdminMfaAssuranceSatisfied } from "../lib/admin-mfa.ts";
 
 const read = (path) => readFileSync(path, "utf8");
 const inviteModule = await import("../lib/admin-invite.ts");
@@ -94,16 +95,56 @@ test("administrative identity is separate from the restricted pending-MFA helper
   assert.match(source, /hasTenantAccess\(admin, tenantDomain\)/);
 });
 
-test("getCurrentAdmin fails closed unless the session has strong TOTP AAL2", () => {
+test("getCurrentAdmin requires verified claims for the authenticated admin", () => {
   const source = read("lib/admin-identity.server.ts");
 
-  assert.match(source, /getAuthenticatorAssuranceLevel\(\)/);
-  assert.match(source, /currentLevel === "aal2"/);
-  assert.match(source, /nextLevel === "aal2"/);
-  assert.match(source, /method === "totp"/);
-  assert.match(source, /!admin \|\| !\(await hasRequiredAdminMfa\(\)\)/);
-  assert.match(source, /return !error && isAdminMfaAssuranceSatisfied\(data\)/);
+  assert.match(source, /auth\.getClaims\(accessToken\)/);
+  assert.match(source, /data\?\.claims\.sub === authUserId/);
+  assert.match(source, /isAdminMfaAssuranceSatisfied\(data\.claims\)/);
+  assert.match(source, /!admin \|\| !\(await hasRequiredAdminMfa\(admin\.authUserId\)\)/);
   assert.match(source, /catch \{\s*return false;/s);
+});
+
+test("administrative MFA requires AAL2 and a TOTP timestamp within 12 hours", () => {
+  const now = 1_800_000_000;
+  const totp = (timestamp) => ({ method: "totp", timestamp });
+  const cases = [
+    ["recent TOTP", "aal2", [totp(now - 60)], true],
+    ["exactly 12 hours", "aal2", [totp(now - 43200)], true],
+    ["12 hours and one second", "aal2", [totp(now - 43201)], false],
+    ["missing TOTP timestamp", "aal2", [{ method: "totp" }], false],
+    ["TOTP timestamp 30 seconds in the future", "aal2", [totp(now + 30)], true],
+    ["TOTP timestamp 61 seconds in the future", "aal2", [totp(now + 61)], false],
+    ["string timestamp", "aal2", [totp(String(now))], false],
+    ["AAL1", "aal1", [totp(now)], false],
+    ["password only", "aal2", [{ method: "password", timestamp: now }], false],
+    ["old TOTP followed by fresh TOTP", "aal2", [totp(now - 43201), totp(now)], true],
+    ["missing AMR", "aal2", undefined, false],
+  ];
+
+  for (const [label, aal, amr, expected] of cases) {
+    assert.equal(isAdminMfaAssuranceSatisfied({ aal, amr }, now), expected, label);
+  }
+});
+
+test("protected pages redirect pending MFA to the challenge while API guards stay in place", () => {
+  const identity = read("lib/admin-identity.server.ts");
+  assert.match(identity, /await getAdminPendingMfaForTenant\(\);\s*return Boolean\(admin && !\(await hasRequiredAdminMfa\(admin\.authUserId\)\)\)/);
+  assert.match(identity, /hasPendingAdminMfaForTenant\(\)\) \? "\/admin\/mfa" : "\/admin\/login"/);
+
+  for (const path of [...guardedFiles, ...bigPixSuperAdminGuardedFiles]) {
+    const source = read(path);
+    if (path.endsWith("/page.tsx")) {
+      assert.match(source, /redirect\(await getAdminPageRedirect\(\)\)/, path);
+    } else {
+      assert.match(source, /status: 401/, path);
+      assert.doesNotMatch(source, /getAdminPageRedirect/, path);
+      if (path.startsWith("app/api/admin/admins")) {
+        assert.match(source, /if \(await hasPendingAdminMfaForTenant\(\)\) \{[^}]*\}[^}]*status: 401/s, path);
+        assert.match(source, /status: 403/, path);
+      }
+    }
+  }
 });
 
 test("tenant and super-admin guards inherit the central MFA gate", () => {
@@ -123,12 +164,12 @@ test("the MFA route supports enrollment, challenge, verify and AAL2 confirmation
 
   assert.match(page, /getAdminPendingMfaForTenant\(\)/);
   assert.match(page, /listFactors\(\)/);
-  assert.match(page, /isAdminMfaAssuranceSatisfied/);
+  assert.match(page, /hasRequiredAdminMfa\(admin\.authUserId\)/);
   assert.match(page, /redirect\("\/admin"\)/);
   assert.match(actions, /mfa\.enroll\(\{\s*factorType: "totp"/s);
   assert.match(actions, /mfa\.challenge\(\{ factorId \}\)/);
   assert.match(actions, /mfa\.verify\(\{/);
-  assert.match(actions, /getAuthenticatorAssuranceLevel\(\)/);
+  assert.match(actions, /hasRequiredAdminMfa\(admin\.authUserId, verified\.access_token\)/);
   assert.match(actions, /redirect\("\/admin"\)/);
 });
 

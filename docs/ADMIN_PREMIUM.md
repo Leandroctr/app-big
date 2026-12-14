@@ -94,7 +94,7 @@ O dashboard, Clube VIP e Analytics compartilham o estoque de inscrições Web Pu
 
 O histórico mostra entregas aos serviços de push (`successful`), cliques (`converted`) e CTR calculado como cliques divididos pelas entregas. Denominador zero mantém o CTR indisponível. A cobertura é de até dez campanhas exibidas, enviadas pelo painel nos últimos 30 dias, com App ID e ID da mensagem verificados. O horário exibido é o da consulta dos dados ao provedor. [View message](https://documentation.onesignal.com/reference/view-message) · [Definição de CTR](https://documentation.onesignal.com/docs/en/notification-ctr)
 
-As leituras dependem de `ONESIGNAL_ADMIN_METRICS_ENABLED=true` após autorização específica. O código usa a mesma chave REST de aplicativo server-side e exige concordância entre App ID do deploy e settings do tenant. O cache em memória separa origem, App ID e credencial, armazena somente agregados por cinco minutos e falhas por 30 segundos. Timeout de 1,5 segundo por chamada, sem repetição imediata. A renderização inicial do painel pode prosseguir enquanto a leitura do OneSignal está pendente.
+As leituras dependem de `ONESIGNAL_ADMIN_METRICS_ENABLED=true` após autorização específica. O código usa a mesma chave REST de aplicativo server-side e exige concordância entre App ID do deploy e settings do tenant. O cache em memória separa origem, App ID e credencial, armazena somente agregados por cinco minutos e falhas por 30 segundos. Timeout de 3 segundos por chamada, sem repetição imediata. A renderização inicial do painel pode prosseguir enquanto a leitura do OneSignal está pendente.
 
 Novas inscrições, reativações, desativações e a evolução histórica do estoque seguem indisponíveis. As APIs agregadas consultadas cobrem um estoque atual e relatórios por campanha. O histórico de campanhas representa apenas a cobertura documentada do endpoint. Nenhuma contagem histórica foi inferida de relatórios por mensagem ou de diferenças entre estoques.
 
@@ -125,6 +125,8 @@ A taxa usa `sessionKeyEventRate:install_click` da própria API e só aparece qua
 
 Uma leitura em lote cobre o resumo, a evolução, a atribuição e os dispositivos. Há uma consulta opcional para o evento-chave, dentro do mesmo timeout de 3,5 segundos. O cache em memória guarda agregados por tenant, propriedade, stream e intervalo durante cinco minutos, e respostas indisponíveis durante 30 segundos. Relatórios inválidos, amostrados, sujeitos a limiar ou com perda declarada ficam indisponíveis no respectivo recorte. Os dados recentes podem mudar com o processamento do GA4. [Leitura em lote](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/batchRunReports) · [Atualização dos dados](https://developers.google.com/analytics/devguides/reporting/data/v1/reporting-data-expectations)
 
+Para diagnosticar agregados indisponíveis, procure `admin_ga4_report_scope` para recusas locais de configuração e `admin_ga4_report_read` para cada chamada OAuth ou de relatórios. O evento de leitura identifica a operação, o status HTTP, a duração e o motivo. Um aviso do lote pode corresponder a um recorte indisponível enquanto os demais continuam disponíveis. Os logs usam campos fixos e omitem credenciais, identificadores, URLs, corpos, contagens e dados pessoais. [Campos e motivos dos eventos](LOGGING_PLAN.md#diagnóstico-server-side-dos-relatórios-ga4).
+
 O piloto local usa identidade e respostas sintéticas. Os 191 testes locais passaram, incluindo oito cenários da Data API. No Chrome, uma sessão AAL1 foi bloqueada, e a sessão AAL2 exibiu os três períodos, as decomposições, a taxa oficial simulada e o card OneSignal. O navegador não fez chamadas externas no ensaio. A homologação real depende de autorização para configurar a propriedade, o stream e a identidade de serviço e de confirmar a chegada dos eventos da landing. O commit `2a168d4ec08f97286cb66a49b47fb88f3483e283` da landing permanece preservado no seu checkout.
 
 ### Consolidação local — Sprint 06.1
@@ -136,6 +138,26 @@ Na homologação controlada do deployment definitivo, confirmar com a fonte ofic
 
 O desenvolvimento funcional foi concluído. A decisão do responsável permite publicar o piloto BigPix com os agregados indisponíveis e delega a homologação comercial de GA4 e OneSignal. Consulte o [handoff](../HANDOFF_V24.md) para SHAs, CI, estado de publicação e retomada.
 
+### Aceite humano do BigPix — 09/12/2026
+
+O responsável confirmou no painel Vercel de `moline/app-big` o domínio `pwa.app-bigpix.com`, o estado Ready / Latest e Production / Current, a branch `main` e o commit `9d8ff63` do merge do PR #20. A referência publicada é o [deployment `dpl_Ey7mr64XrWKJhX9PD3ZNHvjbKKSe`](https://vercel.com/moline/app-big/Ey7mr64XrWKJhX9PD3ZNHvjbKKSe), no SHA `9d8ff635ef2ed10b20f404f30e36c26d543cec50`.
+
+O responsável acessou o Admin Premium BigPix e confirmou o funcionamento do painel. Os aceites visual e funcional pelo responsável estão encerrados. A declaração confirma acesso e funcionamento. O gate administrativo ainda requer evidências específicas no deployment publicado para desafio TOTP, bloqueio em AAL1, acesso em AAL2, permissões de uma conta restrita e negação no tenant de controle. A homologação em dispositivo físico permanece sem declaração específica para esse deployment. A Sprint 04.2 continua como evidência de staging.
+
 Após autorização própria para homologar GA4, configure primeiro o stream da landing e confirme a ausência de requisições ao Google antes do aceite e após recusa. Após consentimento, confira `page_view` e `install_click`, incluindo deduplicação e revogação. Com Viewer restrito à propriedade e as variáveis GA4 server-side descritas na Sprint 08, compare o painel com a Data API no mesmo stream, fuso e período. Registre a cobertura e a data de início do evento-chave somente quando verificadas.
 
 Para homologar OneSignal, confirme o tenant BigPix, a origem e o App ID no console autorizado. Em janela controlada, habilite `ONESIGNAL_ADMIN_METRICS_ENABLED=true` apenas no runtime de Production autorizado que já detém a chave. Compare estoque Web Push, entregas, cliques, denominador do CTR e cobertura com o console, usando somente consultas agregadas. Mantenha ou retorne a flag a desabilitada se a cobertura ou a correspondência falhar. Preserve métricas indisponíveis sem evidência, a chave no runtime e o fluxo de notificações intacto.
+
+### OneSignal BigPix — cobertura confirmada em 09/12/2026
+
+O responsável confirmou no console OneSignal, com três evidências visuais conferidas pelo arquiteto, o aplicativo BigPix da organização PWA_WL, App ID `b80a63c6-6c72-4852-ab2d-64d8bd3236ce`, origem `https://pwa.app-bigpix.com` e Web como única plataforma Push ativa. A conferência preservou a configuração do aplicativo. O App ID e o tenant correspondem aos settings públicos.
+
+A ativação foi autorizada exclusivamente para o BigPix. A API da Vercel respondeu HTTP 403 nesta sessão. A aplicação da flag e a comparação dos agregados reais seguem pendentes. Mudanças de variáveis se aplicam a deployments novos na Vercel. A janela controlada exige redeploy do SHA aprovado no projeto `moline/app-big` em Production, com a chave existente, e registro do novo ID antes da conferência autenticada. Nenhum envio, alteração de credencial ou ativação GA4 foi realizado.
+
+Posteriormente, o responsável informou que habilitou a flag em Production e fez redeploy. Após configurar uma nova App API Key do BigPix e repetir o redeploy, o estoque continuou indisponível. A causa permanece pendente de confirmação pelos [logs sanitizados do leitor](LOGGING_PLAN.md#diagnóstico-server-side-dos-agregados-onesignal).
+
+Entre os motivos dos logs, `http_error` indica recusa HTTP e inclui uma categoria fixa do provedor. `timeout` indica que o prazo da consulta expirou. `response_json_error` indica falha ao ler o JSON, e `response_contract_error` indica uma exceção ao interpretar os campos do JSON já decodificado.
+
+## Validade do MFA administrativo
+
+O painel exige AAL2 e um TOTP verificado há no máximo 12 horas (43.200 segundos), conforme as claims verificadas do access token. Um timestamp TOTP ausente, inválido ou futuro não satisfaz a guarda. A renovação do access token mantém como referência o timestamp do TOTP. Com uma sessão autenticada e acesso ao tenant, o painel encaminha para `/admin/mfa` quando é necessário confirmar um novo código. As APIs administrativas respondem HTTP 401 enquanto o MFA estiver pendente.

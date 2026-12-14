@@ -434,3 +434,28 @@ IP e user-agent não fazem parte do M-7 inicial. Login, logout, MFA e password
 reset continuam fora da auditoria de mutações administrativas. A implementação
 permanece restrita ao BigPix até autorização explícita de propagação.
 
+
+## Diagnóstico server-side dos agregados OneSignal
+
+No projeto BigPix, filtre os Runtime Logs do deployment Production por `admin_onesignal_metrics_scope` e `admin_onesignal_metrics_read` após abrir a rota administrativa autenticada. O primeiro evento registra a recusa antes da consulta, com estado efetivo da flag, presença da chave e resultados das verificações de origem, tenant e App ID. O segundo registra o tipo de endpoint, status HTTP quando disponível, duração em milissegundos, timeout e motivo fixo. Para o estoque, procure `endpoint: "app"`. A categoria `response_active_count_missing_or_invalid` indica que o estoque está indisponível e a resposta do app ainda pode servir à validação de campanhas.
+
+Os eventos de leitura são emitidos por consulta ao provedor, respeitando os caches existentes. Um acesso servido pelo cache pode não gerar evento novo. As categorias distinguem falha de transporte, timeout, HTTP, JSON e incompatibilidades de identidade, origem, canais, plataformas ou contagem. Os logs excluem valores de credenciais, cabeçalhos, URLs, IDs, corpos, contagens e dados pessoais.
+
+O campo `keyFingerprint` usa os primeiros oito caracteres hexadecimais do SHA-256 da chave. Em `http_error`, a leitura de até 2 KB do corpo produz apenas `providerErrorCategory` com um dos valores `invalid_key`, `app_permission` ou `other`. O motivo `response_contract_error` indica uma exceção durante a interpretação dos campos após decodificar o JSON.
+
+## Diagnóstico server-side dos relatórios GA4
+
+`admin_ga4_report_scope` é emitido em nível info quando o leitor recusa a configuração. Os campos `configPresent`, `tenantMatches`, `hostValid`, `propertyValid`, `streamValid` e `credentialValid` são booleanos. `configPresent` indica que todas as variáveis obrigatórias estão preenchidas. `hostValid` cobre a origem HTTPS do PWA e o formato do hostname da landing. `credentialValid` indica que os campos da conta de serviço passaram pela validação local e fica falso se a assinatura falhar. Os motivos fixos são `config_missing`, `tenant_mismatch`, `host_invalid`, `property_invalid`, `stream_invalid`, `credential_invalid`, `attribution_invalid`, `time_zone_invalid` e `credential_signing_error`.
+
+`admin_ga4_report_read` é emitido uma vez por chamada a `token`, `batchRunReports` ou `runReport`. Inclui `endpoint`, `httpStatus` (nulo quando nenhuma resposta HTTP chegou), `durationMs`, `timedOut` e `reason`. Consultas atendidas pelo cache não geram eventos de leitura.
+
+| Motivo | Quando aparece |
+| --- | --- |
+| `available` | Resposta aceita pelo leitor, incluindo zeros válidos. Nível info. |
+| `token_http_error`, `report_http_error` | O endpoint OAuth ou de relatórios devolveu status HTTP sem sucesso. |
+| `timeout`, `transport_error` | O prazo compartilhado foi atingido ou houve falha de transporte. |
+| `response_json_error` | O corpo de uma resposta HTTP bem-sucedida não pôde ser lido como JSON. |
+| `response_contract_mismatch` | O token ou o relatório não atende ao contrato esperado, inclusive quando a taxa opcional tem um total divergente. |
+| `sampling_or_empty` | Há amostragem, limiar, perda declarada, sinalização de ausência de dados ou falta de linha no resumo ou na taxa opcional. |
+
+Os motivos de leitura diferentes de `available` usam nível warn. Em um lote parcialmente aproveitável, `response_contract_mismatch` tem precedência sobre `sampling_or_empty`. Os recortes válidos continuam disponíveis. Os eventos registram apenas os campos listados. JSON da conta de serviço, chave privada, token, IDs, URLs, corpos, contagens e dados pessoais ficam fora dos logs.

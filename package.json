@@ -18,6 +18,7 @@
     "test:admin-audit": "node --experimental-strip-types --test tests/admin-audit.test.mjs",
     "test:push-subscriptions": "node --experimental-strip-types --test tests/push-subscriptions.test.mjs",
     "test:ci-security": "node --test tests/ci-security-policy.test.mjs",
+    "test:onesignal": "node --experimental-strip-types --test tests/admin-onesignal.test.mjs",
     "test:push-subscriptions:real": "node --test tests/push-subscriptions.integration.mjs"
   },
   "dependencies": {

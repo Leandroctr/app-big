@@ -7,6 +7,9 @@ import { setTimeout as delay } from "node:timers/promises";
 const hook = registerHooks({
   resolve(specifier, context, next) {
     if (specifier === "server-only") return { url: "data:text/javascript,export%20{}", shortCircuit: true };
+    if (specifier === "@/lib/logger/server") {
+      return { url: new URL("../lib/logger/server.ts", import.meta.url).href, shortCircuit: true };
+    }
     return next(specifier, context);
   },
 });
@@ -208,6 +211,7 @@ test("explicit zero stays zero and a truncated daily report cannot yield a perio
 
 test("timeout leaves the dashboard with an unavailable result", async t => {
   configure(t);
+  const logs = captureLogs(t);
   let aborted = false;
   transport(t, async (_url, _body, signal) => {
     signal.addEventListener("abort", () => { aborted = true; }, { once: true });
@@ -216,10 +220,12 @@ test("timeout leaves the dashboard with an unavailable result", async t => {
   });
   assert.equal(await getGa4Landing(tenantA, "7d"), null);
   assert.equal(aborted, true);
+  assertReads(logs, [["token", 200, "available"], ["batchRunReports", null, "timeout"]]);
 });
 
 test("the official install intent rate requires matching sessions and complete key event coverage", async t => {
   configure(t, { GA4_ADMIN_INSTALL_KEY_EVENT_SINCE: "2026-12-01" });
+  const logs = captureLogs(t);
   const calls = transport(t, (url, body) => {
     if (url.endsWith(":batchRunReports")) return Response.json({ reports: fixture(body.requests) });
     assert.deepEqual(body.metrics, [{ name: "sessions" }, { name: "sessionKeyEventRate:install_click" }]);
@@ -229,4 +235,112 @@ test("the official install intent rate requires matching sessions and complete k
   assert.equal((await getGa4Landing(tenantA, "today")).installIntentRate, null);
   assert.equal((await getGa4Landing(tenantA, "30d")).installIntentRate, null);
   assert.equal(calls.filter(({ url }) => url.endsWith(":runReport")).length, 2);
+  assertReads(logs, [
+    ["token", 200, "available"], ["batchRunReports", 200, "available"], ["runReport", 200, "available"],
+    ["token", 200, "available"], ["batchRunReports", 200, "available"], ["runReport", 200, "response_contract_mismatch"],
+    ["token", 200, "available"], ["batchRunReports", 200, "available"],
+  ]);
+});
+
+const privateMarker = "private-body-user@example.invalid";
+const validChecks = {
+  configPresent: true, tenantMatches: true, hostValid: true,
+  propertyValid: true, streamValid: true, credentialValid: true,
+};
+
+function captureLogs(t) {
+  const logs = [];
+  for (const method of ["log", "warn", "error"]) {
+    t.mock.method(console, method, (...args) => logs.push(args));
+  }
+  return logs;
+}
+
+function assertNoSecrets(logs) {
+  const serialized = JSON.stringify(logs);
+  for (const secret of [
+    "PRIVATE KEY", "private_key", "client_email", "gserviceaccount.com", "synthetic-access-token",
+    "111111111", "222222222", "https://", tenantA.tenant, "landing-a.invalid", privateMarker,
+  ]) {
+    assert.equal(serialized.includes(secret), false, "unexpected sensitive content in GA4 log");
+  }
+}
+
+function assertReads(logs, expected) {
+  assert.equal(logs.length, expected.length);
+  for (const [index, [endpoint, httpStatus, reason]] of expected.entries()) {
+    const [prefix, event, metadata] = logs[index];
+    assert.equal(prefix, "[server-log]");
+    assert.equal(event, "admin_ga4_report_read");
+    assert(Number.isInteger(metadata.durationMs) && metadata.durationMs >= 0);
+    assert.deepEqual(metadata, { endpoint, httpStatus, reason, durationMs: metadata.durationMs, timedOut: reason === "timeout" });
+  }
+  assertNoSecrets(logs);
+}
+
+test("scope refusals log only the six checks and a fixed reason", async t => {
+  const cases = [
+    ["config_missing", { GA4_ADMIN_SERVICE_ACCOUNT_JSON: undefined }, { configPresent: false, credentialValid: false }],
+    ["tenant_mismatch", { GA4_ADMIN_TENANT_DOMAIN: tenantB.tenant }, { tenantMatches: false }],
+    ["host_invalid", { GA4_ADMIN_LANDING_HOST: "https://landing.invalid" }, { hostValid: false }],
+    ["property_invalid", { GA4_ADMIN_PROPERTY_ID: "111111111:runReport" }, { propertyValid: false }],
+    ["stream_invalid", { GA4_ADMIN_STREAM_ID: "222222222:runReport" }, { streamValid: false }],
+    ["credential_invalid", { GA4_ADMIN_SERVICE_ACCOUNT_JSON: privateMarker }, { credentialValid: false }],
+    ["attribution_invalid", { GA4_ADMIN_ATTRIBUTION: JSON.stringify({ sources: [privateMarker] }) }, {}],
+    ["time_zone_invalid", { GA4_ADMIN_TIME_ZONE: privateMarker }, {}],
+    ["credential_signing_error", { GA4_ADMIN_SERVICE_ACCOUNT_JSON: JSON.stringify({
+      type: "service_account", client_email: "test@synthetic.iam.gserviceaccount.com",
+      private_key: "-----BEGIN PRIVATE KEY-----" + privateMarker,
+    }) }, { credentialValid: false }],
+  ];
+  for (const [reason, options, checks] of cases) {
+    await t.test(reason, async sub => {
+      configure(sub, options);
+      const logs = captureLogs(sub);
+      const fetch = sub.mock.method(globalThis, "fetch", () => { throw Error("unexpected"); });
+      assert.equal(await getGa4Landing(tenantA, "7d"), null);
+      assert.equal(fetch.mock.callCount(), 0);
+      assert.deepEqual(logs, [["[server-log]", "admin_ga4_report_scope", { ...validChecks, ...checks, reason }]]);
+      assertNoSecrets(logs);
+    });
+  }
+});
+
+test("token failures log one event and skip report requests", async t => {
+  const cases = [
+    ["token_http_error", 403, () => new Response(privateMarker, { status: 403 })],
+    ["transport_error", null, () => { throw Error(privateMarker); }],
+    ["response_json_error", 200, () => new Response(privateMarker)],
+    ["response_contract_mismatch", 200, () => Response.json({ token_type: "Bearer", access_token: privateMarker })],
+  ];
+  for (const [reason, status, reply] of cases) {
+    await t.test(reason, async sub => {
+      configure(sub);
+      const logs = captureLogs(sub);
+      const fetch = sub.mock.method(globalThis, "fetch", reply);
+      assert.equal(await getGa4Landing(tenantA, "7d"), null);
+      assert.equal(fetch.mock.callCount(), 1);
+      assertReads(logs, [["token", status, reason]]);
+    });
+  }
+});
+
+test("partial batch and optional rate failure log one event per Google request", async t => {
+  configure(t, { GA4_ADMIN_INSTALL_KEY_EVENT_SINCE: "2026-12-01" });
+  const logs = captureLogs(t);
+  const calls = transport(t, (url, body) => {
+    if (url.endsWith(":runReport")) return new Response(privateMarker, { status: 403 });
+    const reports = fixture(body.requests);
+    reports[1].metadata.samplingMetadatas = [{ marker: privateMarker }];
+    return Response.json({ reports });
+  });
+  const report = await getGa4Landing(tenantA, "7d");
+  assert.deepEqual(report.totals, { sessions: 100, activeUsers: 78 });
+  assert.equal(report.events, null);
+  assert.equal(report.installIntentRate, null);
+  assert.equal(await getGa4Landing(tenantA, "7d"), report);
+  assert.equal(calls.length, 3);
+  assertReads(logs, [
+    ["token", 200, "available"], ["batchRunReports", 200, "sampling_or_empty"], ["runReport", 403, "report_http_error"],
+  ]);
 });

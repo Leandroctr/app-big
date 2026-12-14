@@ -80,6 +80,9 @@ jobs:
       - name: GA4 aggregate reports
         run: node --experimental-strip-types --test tests/admin-ga4.test.mjs
 
+      - name: OneSignal aggregate reader
+        run: npm run test:onesignal
+
       - name: npm audit policy
         shell: bash
         run: |

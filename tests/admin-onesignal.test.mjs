@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { registerHooks } from "node:module";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
@@ -6,8 +7,8 @@ import { setTimeout as delay } from "node:timers/promises";
 const loader = registerHooks({
   resolve(specifier, context, next) {
     if (specifier === "server-only") return { url: "data:text/javascript,export%20{}", shortCircuit: true };
-    if (specifier === "@/lib/request-security") {
-      return { url: new URL("../lib/request-security.ts", import.meta.url).href, shortCircuit: true };
+    if (specifier === "@/lib/request-security" || specifier === "@/lib/logger/server") {
+      return { url: new URL(`../${specifier.slice(2)}.ts`, import.meta.url).href, shortCircuit: true };
     }
     return next(specifier, context);
   },
@@ -50,8 +51,14 @@ function mockProvider(t, responder, enabled = "true") {
 }
 
 test("active stock is opt-in and refuses inconsistent deployment, tenant or malformed IDs", async t => {
+  const info = t.mock.method(console, "log", () => {});
   const transport = mockProvider(t, () => { throw Error("unexpected"); }, "false");
   assert.equal(await getOneSignalStock(a), null);
+  const metadata = info.mock.calls[0].arguments[2];
+  const key = process.env.ONESIGNAL_REST_API_KEY;
+  assert.match(metadata.keyFingerprint, /^[0-9a-f]{8}$/);
+  assert.equal(metadata.keyFingerprint, createHash("sha256").update(key).digest("hex").slice(0, 8));
+  assert.ok(!JSON.stringify(metadata).includes(key));
   process.env.ONESIGNAL_ADMIN_METRICS_ENABLED = "true";
   assert.equal(await getOneSignalStock({ ...a, deploymentAppId: appB }), null);
   assert.equal(await getOneSignalStock({ ...a, tenant: b.tenant }), null);
@@ -95,6 +102,8 @@ test("a mixed app, unknown platforms, mismatched ID or Safari origin cannot supp
 });
 
 test("rate limits, invalid bodies and network timeout remain unavailable", async t => {
+  const warnings = t.mock.method(console, "warn", () => {});
+  const timeout = t.mock.method(AbortSignal, "timeout");
   const transport = mockProvider(t, async (_url, { signal }) => {
     if (process.env.ONESIGNAL_REST_API_KEY === "synthetic-rate") return new Response(null, { status: 429 });
     if (process.env.ONESIGNAL_REST_API_KEY === "synthetic-json") return new Response("{");
@@ -107,6 +116,50 @@ test("rate limits, invalid bodies and network timeout remain unavailable", async
     assert.equal(await getOneSignalStock(a), null);
   }
   assert.equal(transport.mock.callCount(), 3);
+  const diagnostics = warnings.mock.calls.map(({ arguments: [prefix, event, metadata] }) => {
+    assert.equal(prefix, "[server-log]");
+    assert.equal(event, "admin_onesignal_metrics_read");
+    assert.deepEqual(Object.keys(metadata).sort(), [
+      "appIdMatches", "credentialPresent", "durationMs", "endpoint", "flagEnabled",
+      "httpStatus", "keyFingerprint", "originValid", "reason", "tenantMatches", "timedOut",
+      ...(metadata.reason === "http_error" ? ["providerErrorCategory"] : []),
+    ].sort());
+    assert.ok(metadata.durationMs >= 0);
+    return [metadata.reason, metadata.httpStatus, metadata.timedOut];
+  });
+  assert.deepEqual(diagnostics, [
+    ["http_error", 429, false],
+    ["response_json_error", 200, false],
+    ["timeout", undefined, true],
+  ]);
+  assert.deepEqual(timeout.mock.calls.map(call => call.arguments), [[3000], [3000], [3000]]);
+});
+
+test("HTTP errors log a bounded category and a short fingerprint without secrets or response text", async t => {
+  const warnings = t.mock.method(console, "warn", () => {});
+  const bodies = [
+    ["Authorization requires a valid API key", "invalid_key"],
+    ["Permission to view this app was denied", "app_permission"],
+    ["Forbidden. The Authorization key does not have permission to view this app.", "app_permission"],
+    ["x".repeat(2048) + " Authorization requires a valid API key", "other"],
+  ];
+  const marker = "synthetic-sensitive-response";
+  let body = "";
+  mockProvider(t, async () => new Response(marker + body, { status: 403 }));
+  for (const [index, [message, category]] of bodies.entries()) {
+    body = message;
+    const key = `synthetic-private-key-${index}`;
+    process.env.ONESIGNAL_REST_API_KEY = key;
+    assert.equal(await getOneSignalStock(a), null);
+    const call = warnings.mock.calls[index].arguments;
+    const metadata = call[2];
+    assert.equal(metadata.reason, "http_error");
+    assert.equal(metadata.httpStatus, 403);
+    assert.equal(metadata.providerErrorCategory, category);
+    assert.equal(metadata.keyFingerprint, createHash("sha256").update(key).digest("hex").slice(0, 8));
+    assert.ok(!JSON.stringify(call).includes(key));
+    assert.ok(!JSON.stringify(call).includes(marker));
+  }
 });
 
 test("campaigns enforce app scope and API retention and use delivered as CTR denominator", async t => {
