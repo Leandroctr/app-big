@@ -95,7 +95,7 @@ async function categorizeProviderError(response: Response): Promise<ProviderErro
   return "other";
 }
 
-// Diagnostic labels only. They never authorize a platform for Web stock.
+// Diagnostic labels only. Unknown names do not invalidate the Push total.
 const mobilePlatforms = new Set(["android", "ios", "huawei", "amazon", "AndroidPush", "iOSPush", "HuaweiPush", "AmazonPush"]);
 const diagnosticPlatforms = new Set([
   "web", "chrome", "firefox", "safari", "edge", "chrome_web", "firefox_web", "safari_web",
@@ -171,7 +171,7 @@ async function readAggregate<T extends object>(
     if (!data || typeof data !== "object" || Array.isArray(data)) return finish("response_not_object");
     const result = parse(data as Record<string, unknown>);
     if (endpoint === "app" && (result === "response_push_platforms_missing_or_invalid" ||
-      result === "response_push_platforms_not_web_only")) {
+      result === "response_push_platform_element_invalid")) {
       const app = data as { channels?: { push?: { platforms?: unknown } } };
       platformDiagnostics = describePlatforms(app.channels?.push?.platforms);
     }
@@ -199,7 +199,7 @@ function cached<T>(key: string, read: () => Promise<T | null>): Promise<T | null
   return value;
 }
 
-function readWebApp(scope: Scope): Promise<Stock | null> {
+function readPushApp(scope: Scope): Promise<Stock | null> {
   return cached(`${scope.cacheKey}:app`, () => readAggregate(scope, "app", `/apps/${scope.appId}`, app => {
     if (normalizeOneSignalId(app.id) !== scope.appId) return "response_app_id_mismatch";
     const webOrigins = [app.chrome_web_origin, app.safari_site_origin].filter(Boolean);
@@ -209,14 +209,14 @@ function readWebApp(scope: Scope): Promise<Stock | null> {
     if (!push) return "response_push_channel_missing";
     if (push.enabled !== true) return "response_push_not_enabled";
     if (!Array.isArray(push.platforms) || !push.platforms.length) return "response_push_platforms_missing_or_invalid";
-    if (push.platforms.some(platform => platform !== "web")) return "response_push_platforms_not_web_only";
+    if (push.platforms.some(platform => typeof platform !== "string" || !platform.trim())) return "response_push_platform_element_invalid";
     return { active: aggregateCount(app.messageable_players), updatedAt: Date.now() };
   }));
 }
 
 export async function getOneSignalStock(config: OneSignalMetricsConfig) {
   const scope = getScope(config);
-  const stock = scope && await readWebApp(scope);
+  const stock = scope && await readPushApp(scope);
   return stock?.active == null ? null : { active: stock.active, updatedAt: stock.updatedAt };
 }
 
@@ -230,7 +230,7 @@ export async function getOneSignalCampaignReports(config: OneSignalMetricsConfig
     return id && campaign.status === "sent" && normalizeOneSignalId(campaign.onesignal_app_id) === scope.appId &&
       created <= now && created > now - 30 * dayMs ? [{ campaignId: campaign.id, id }] : [];
   });
-  if (!candidates.length || !await readWebApp(scope)) return new Map<string, Report | null>();
+  if (!candidates.length || !await readPushApp(scope)) return new Map<string, Report | null>();
   const reports = await Promise.all(candidates.map(async ({ campaignId, id }) => {
     const report = await cached(`${scope.cacheKey}:message:${id}`, () =>
       readAggregate(scope, "message", `/notifications/${id}?app_id=${scope.appId}`, message => {

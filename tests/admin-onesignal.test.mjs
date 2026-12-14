@@ -85,32 +85,73 @@ test("active stock preserves a real zero, isolates tenants and coalesces concurr
   assert.equal(transport.mock.callCount(), 3);
 });
 
-test("a mixed app, unknown platforms, mismatched ID or Safari origin cannot supply Web stock", async t => {
+test("Push stock accepts browser, mobile, mixed and new platform strings without logging them", async t => {
+  const info = t.mock.method(console, "log", () => {});
+  const cases = [
+    ["web"], ["chrome_web", "safari"], ["chrome_web", "safari", "new-provider-platform"],
+    ["web", "android", "ios"], ["ios"], ["private@example.invalid"],
+  ];
+  let platforms;
+  mockProvider(t, async () => Response.json({
+    ...app(a, 17), channels: { push: { enabled: true, platforms } },
+  }));
+  for (const [index, input] of cases.entries()) {
+    platforms = input;
+    process.env.ONESIGNAL_REST_API_KEY = `synthetic-accepted-${index}`;
+    assert.equal((await getOneSignalStock(a)).active, 17);
+    const call = info.mock.calls[index].arguments;
+    assert.equal(call[2].reason, "available");
+    assert.ok(!JSON.stringify(call).includes("private@example.invalid"));
+    assert.ok(!Object.keys(call[2]).some(key => /platform|literalweb/i.test(key)));
+  }
+});
+
+test("missing, negative, unsafe or malformed counts stay unavailable, never zero", async t => {
+  const warnings = t.mock.method(console, "warn", () => {});
+  const counts = [undefined, null, -1, 1.5, Number.MAX_SAFE_INTEGER + 1, "12", false, {}, []];
+  let active;
+  mockProvider(t, async () => Response.json(app(a, active)));
+  for (const [index, value] of counts.entries()) {
+    active = value;
+    process.env.ONESIGNAL_REST_API_KEY = `synthetic-count-${index}`;
+    assert.equal(await getOneSignalStock(a), null);
+    assert.equal(warnings.mock.calls[index].arguments[2].reason, "response_active_count_missing_or_invalid");
+  }
+});
+
+test("channel, identity and HTTPS origin checks protect both stock and campaigns", async t => {
   const variants = [
-    { ...app(a, 1), channels: { push: { enabled: true, platforms: ["web", "android"] } } },
+    { ...app(a, 1), channels: { push: { enabled: false, platforms: ["web", "android"] } } },
     { ...app(a, 1), channels: {} },
     { ...app(a, 1), id: appB },
     { ...app(a, 1), safari_site_origin: b.publicUrl },
-    { ...app(a, 1), messageable_players: "12" },
+    { ...app(a, 1), chrome_web_origin: b.publicUrl },
+    { ...app(a, 1), chrome_web_origin: undefined },
+    { ...app(a, 1), chrome_web_origin: "http://" + a.tenant },
+    null, [],
   ];
-  const transport = mockProvider(t, async () => Response.json(variants.shift()));
-  for (let index = 0; index < 5; index++) {
+  let response;
+  const transport = mockProvider(t, async () => Response.json(response));
+  assert.equal((await getOneSignalCampaignReports({ ...a, tenant: b.tenant }, [campaign])).size, 0);
+  for (const [index, variant] of variants.entries()) {
+    response = variant;
     process.env.ONESIGNAL_REST_API_KEY = `synthetic-variant-${index}`;
     assert.equal(await getOneSignalStock(a), null);
+    assert.equal((await getOneSignalCampaignReports(a, [campaign])).size, 0);
   }
-  assert.equal(transport.mock.callCount(), 5);
+  assert.equal(transport.mock.callCount(), variants.length);
 });
 
 test("platform rejection logs only bounded, exact labels and counts, without changing stock or campaign access", async t => {
   const warnings = t.mock.method(console, "warn", () => {});
   const marker = "private@example.invalid";
   const cases = [
-    [["web", "android", "ios", "android"], ["android", "ios", "web"], 0, 0, true, true],
-    [["chrome_web", "firefox", "SafariPush"], ["SafariPush", "chrome_web", "firefox"], 0, 0, false, false],
-    [["WEB", "web ", "__proto__", "constructor", "unknown"], [], 5, 0, false, false],
+    [["web", "android", "ios", "android", ""], ["android", "ios", "web"], 1, 0, true, true],
+    [["chrome_web", "firefox", "SafariPush", "  \t"], ["SafariPush", "chrome_web", "firefox"], 1, 0, false, false],
+    [["WEB", "web ", "__proto__", "constructor", "unknown", null], [], 5, 1, false, false],
     [[null, false, 3, ["android"], { web: marker }], [], 0, 5, false, false],
     [["web", marker, appA, messageId, "web\nAuthorization: " + marker, "x".repeat(8192), { token: marker }], ["web"], 5, 1, true, false],
-    [Array(1000).fill("chrome"), ["chrome"], 0, 0, false, false],
+    [[...Array(1000).fill("chrome"), false], ["chrome"], 0, 1, false, false],
     [[], [], 0, 0, false, false],
     [marker, [], 0, 0, false, false],
     [undefined, [], 0, 0, false, false],
@@ -134,7 +175,7 @@ test("platform rejection logs only bounded, exact labels and counts, without cha
       endpoint: "app", flagEnabled: true, credentialPresent: true, originValid: true,
       appIdMatches: true, tenantMatches: true, httpStatus: 200, timedOut: false,
       keyFingerprint: createHash("sha256").update(key).digest("hex").slice(0, 8),
-      reason: count ? "response_push_platforms_not_web_only" : "response_push_platforms_missing_or_invalid",
+      reason: count ? "response_push_platform_element_invalid" : "response_push_platforms_missing_or_invalid",
       platformsIsArray: Array.isArray(input), platformCount: count, platformStringCount: count - incompatible,
       incompatiblePlatformCount: incompatible, platformIdentifiers: labels, hasLiteralWeb: web,
       hasMobilePlatform: mobile, unknownPlatformCount: unknown,
@@ -227,7 +268,9 @@ test("HTTP errors log a bounded category and a short fingerprint without secrets
 
 test("campaigns enforce app scope and API retention and use delivered as CTR denominator", async t => {
   const transport = mockProvider(t, async url => {
-    if (url.pathname.startsWith("/apps/")) return Response.json(app(a, 42));
+    if (url.pathname.startsWith("/apps/")) return Response.json({
+      ...app(a, 42), channels: { push: { enabled: true, platforms: ["chrome_web", "safari", "ios"] } },
+    });
     assert.equal(url.pathname, `/notifications/${messageId}`);
     assert.equal(url.searchParams.get("app_id"), appA);
     return Response.json({ id: messageId, app_id: appA, successful: 40, converted: 10, received: 2 });
@@ -245,6 +288,18 @@ test("campaigns enforce app scope and API retention and use delivered as CTR den
     delivered: 40, clicks: 10, ctr: 0.25,
   });
   assert.equal(transport.mock.callCount(), 2);
+});
+
+test("campaigns validate the message ID independently of missing stock", async t => {
+  let id = messageId;
+  mockProvider(t, async url => url.pathname.startsWith("/apps/")
+    ? Response.json(app(a, undefined))
+    : Response.json({ id, app_id: appA, successful: 7, converted: 1 }));
+  assert.equal(await getOneSignalStock(a), null);
+  assert.equal((await getOneSignalCampaignReports(a, [campaign])).get(campaign.id).delivered, 7);
+  process.env.ONESIGNAL_REST_API_KEY = "synthetic-wrong-message";
+  id = appB;
+  assert.equal((await getOneSignalCampaignReports(a, [campaign])).get(campaign.id), null);
 });
 
 test("campaigns reject provider identity mismatch and avoid CTR on zero deliveries", async t => {

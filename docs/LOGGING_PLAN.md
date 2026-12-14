@@ -441,7 +441,7 @@ No projeto BigPix, filtre os Runtime Logs do deployment Production por `admin_on
 
 Os eventos de leitura são emitidos por consulta ao provedor, respeitando os caches existentes. Um acesso servido pelo cache pode não gerar evento novo. As categorias distinguem falha de transporte, timeout, HTTP, JSON e incompatibilidades de identidade, origem, canais, plataformas ou contagem. Os logs excluem valores de credenciais, cabeçalhos, URLs, IDs de aplicativos, mensagens e inscritos, corpos, métricas de audiência e dados pessoais.
 
-Somente em `admin_onesignal_metrics_read` com `endpoint: "app"` e motivo `response_push_platforms_missing_or_invalid` ou `response_push_platforms_not_web_only`, o leitor registra a composição de `channels.push.platforms`.
+Somente em `admin_onesignal_metrics_read` com `endpoint: "app"` e motivo `response_push_platforms_missing_or_invalid` ou `response_push_platform_element_invalid`, o leitor registra a composição de `channels.push.platforms`.
 
 | Campo | Interpretação |
 | --- | --- |
@@ -451,7 +451,7 @@ Somente em `admin_onesignal_metrics_read` com `endpoint: "app"` e motivo `respon
 | `hasLiteralWeb`, `hasMobilePlatform` | Presença de `web` e de algum nome da lista `mobilePlatforms`, respectivamente. |
 | `unknownPlatformCount` | Ocorrências de strings fora da lista, incluindo repetições. O conteúdo dessas strings e dos elementos incompatíveis não é registrado. |
 
-Esses nomes são hipóteses de diagnóstico. A ausência de nomes móveis reconhecidos não comprova exclusividade Web. A regra de aceitação continua exigindo um array não vazio composto apenas pela string literal `web`. O endpoint `message`, as leituras aceitas e as demais recusas não recebem estes campos.
+A lista de nomes serve apenas ao diagnóstico. Um array ausente, inválido ou vazio gera `response_push_platforms_missing_or_invalid`. Um elemento de outro tipo ou uma string vazia após remover espaços gera `response_push_platform_element_invalid`. Strings novas e combinações de plataformas Web e móveis são aceitas para o total de Push da marca. O endpoint `message`, as leituras aceitas e as demais recusas não recebem estes campos.
 
 O campo `keyFingerprint` usa os primeiros oito caracteres hexadecimais do SHA-256 da chave. Em `http_error`, a leitura de até 2 KB do corpo produz apenas `providerErrorCategory` com um dos valores `invalid_key`, `app_permission` ou `other`. O motivo `response_contract_error` indica uma exceção durante a interpretação dos campos após decodificar o JSON.
 

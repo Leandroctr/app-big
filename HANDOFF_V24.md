@@ -48,7 +48,7 @@ O responsável avaliou o Admin Premium C2/C3 e aprovou definitivamente a identid
 
 ## Indicadores OneSignal — Sprint 06.1
 
-A implementação está consolidada localmente. O App ID público dos settings do BigPix coincidiu com o identificador Web Push anunciado pelo deploy. Estoque ativo, cobertura exclusivamente Web, entregas, cliques, CTR e janela efetiva aguardam validação agregada no deployment definitivo, em homologação controlada e autorizada.
+A implementação está consolidada localmente. O App ID público dos settings do BigPix coincidiu com o identificador Web Push anunciado pelo deploy. Na A4.6, a definição aprovada para Inscrições Push ativas abrange todas as plataformas Push da marca. Estoque ativo, entregas, cliques, CTR e janela efetiva aguardam validação agregada no deployment definitivo, em homologação controlada e autorizada.
 
 A chave existente permanece no runtime de Production da Vercel. A App API Key documentada pelo OneSignal também autoriza operações de escrita no app, por isso o ensaio não recebeu uma chave temporária. Mantenha `ONESIGNAL_ADMIN_METRICS_ENABLED` desabilitado até a confirmação da fonte. O histórico e os resultados das 183 verificações locais estão descritos em `docs/ADMIN_PREMIUM.md`.
 
