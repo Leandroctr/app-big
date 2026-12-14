@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import {
   detectInstallPlatform,
   getReadableTextColor,
+  getTaglineColor,
   isIosSafari,
   isStandaloneMode,
   type InstallPlatform,
@@ -160,7 +161,9 @@ export function PwaInstallPage({ brand }: { brand: InstallBrand }) {
   const [currentInstallUrl, setCurrentInstallUrl] = useState<string>();
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
 
+  const tagline = brand.tagline?.trim();
   const pageStyle = {
+    "--install-tagline": tagline ? getTaglineColor(brand.backgroundColor) : undefined,
     "--install-primary": brand.themeColor,
     "--install-background": brand.backgroundColor,
     "--install-action": brand.actionBackground,
@@ -263,7 +266,7 @@ export function PwaInstallPage({ brand }: { brand: InstallBrand }) {
           )}
           <div>
             {brand.logoUrl ? <h1><Image alt={brand.name} className={styles.brandLogo} height={724} width={2172} src={brand.logoUrl} unoptimized /></h1> : <h1>{brand.name}</h1>}
-            <p>Central de instalação</p>
+            <p className={tagline ? styles.tagline : undefined}>{tagline || "Central de instalação"}</p>
           </div>
         </header>
 
