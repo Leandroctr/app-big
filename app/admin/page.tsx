@@ -64,7 +64,7 @@ async function CampaignReports({ config, items }: { config: OneSignalMetricsConf
 function StockValue({ stock }: { stock: Awaited<ReturnType<typeof getOneSignalStock>> }) {
   return <>
     <p className="large-value">{formatNumber(stock?.active ?? null)}</p>
-    <p>Fonte: OneSignal · Inscrições Web Push habilitadas a receber notificações.</p>
+    <p>Fonte: OneSignal · Inscrições habilitadas a receber notificações Push. A cobertura inclui toda a marca.</p>
     {stock && <p>Consulta: {date.format(stock.updatedAt)}</p>}
   </>;
 }
@@ -97,7 +97,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <AdminShell section="vip" title="Clube VIP" description="Oferta de notificações no onboarding da marca." superAdmin={superAdmin}>
         <div className="panel-grid">
           <article className="card"><h2>Oferta do Clube VIP</h2><p>Configuração de notificações: {settings.notificationsEnabled ? "habilitada" : "desabilitada"}.</p><Link className="subtle-link" href="/admin/settings">Abrir configurações</Link></article>
-          <article className="card"><h2>Inscrições Web Push ativas</h2>{oneSignalStock}<p>Taxa de adesão ao Clube VIP indisponível. A cobertura inclui toda a marca.</p></article>
+          <article className="card"><h2>Inscrições Push ativas</h2>{oneSignalStock}<p>Taxa de adesão ao Clube VIP indisponível.</p></article>
         </div>
       </AdminShell>
     );
@@ -108,7 +108,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <AdminShell section="analytics" title="Analytics" description="Indicadores da marca" superAdmin={superAdmin}>
         <div className="panel-grid">
           <article className="card">
-            <h2>Inscrições Web Push ativas</h2>
+            <h2>Inscrições Push ativas</h2>
             {oneSignalStock}
             <p>Novas inscrições, reativações, desativações e série histórica do estoque: indisponíveis.</p>
             <Link className="subtle-link" href="/admin?view=notifications">Entregas, cliques e CTR por campanha →</Link>
@@ -170,7 +170,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         </article>
         <article className="card span2"><h2>Campanhas recentes</h2><p>Histórico de notificações</p><Campaigns items={overview.campaigns?.slice(0, 3) ?? null} /><Link className="subtle-link" href="/admin?view=notifications">Ver notificações →</Link></article>
         <article className="card"><h2>Sincronizações recentes</h2><p className="large-value">{formatNumber(overview.synced)}</p><p>Registros com última sincronização nas últimas 24 horas.</p></article>
-        <article className="card"><h2>Inscrições Web Push ativas</h2>{oneSignalStock}</article>
+        <article className="card"><h2>Inscrições Push ativas</h2>{oneSignalStock}</article>
       </section>
     </AdminShell>
   );

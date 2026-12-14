@@ -56,7 +56,7 @@ function dashboard() {
       <article class="card"><div class="card-heading"><div><h2>Campanhas recentes</h2><p>Histórico de notificações</p></div></div>${campaignList()}<a class="subtle-link" href="#notificacoes">Ver notificações ${icon("arrow")}</a></article>
     </section>
     <section class="grid secondary"><article class="card"><h2>Sincronizações recentes</h2><p class="large-value">96 <small>nas últimas 24 horas</small></p><p>Contagem fictícia de registros sincronizados.</p></article>
-    <article class="card"><h2>Inscrições Web Push ativas</h2><p class="large-value">Indisponível</p><p>Aguardando integração com o OneSignal.</p></article></section>`;
+    <article class="card"><h2>Inscrições Push ativas</h2><p class="large-value">Indisponível</p><p>Fonte: OneSignal · Inscrições habilitadas a receber notificações Push. A cobertura inclui toda a marca.</p></article></section>`;
 }
 const panels = {
   dashboard: ["Visão geral", "Acompanhe os registros de push e as campanhas da marca.", dashboard],
