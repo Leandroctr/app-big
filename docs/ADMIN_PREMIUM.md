@@ -155,3 +155,7 @@ A ativação foi autorizada exclusivamente para o BigPix. A API da Vercel respon
 Posteriormente, o responsável informou que habilitou a flag em Production e fez redeploy. Após configurar uma nova App API Key do BigPix e repetir o redeploy, o estoque continuou indisponível. A causa permanece pendente de confirmação pelos [logs sanitizados do leitor](LOGGING_PLAN.md#diagnóstico-server-side-dos-agregados-onesignal).
 
 Entre os motivos dos logs, `http_error` indica recusa HTTP e inclui uma categoria fixa do provedor. `timeout` indica que o prazo da consulta expirou. `response_json_error` indica falha ao ler o JSON, e `response_contract_error` indica uma exceção ao interpretar os campos do JSON já decodificado.
+
+## Validade do MFA administrativo
+
+O painel exige AAL2 e um TOTP verificado há no máximo 12 horas (43.200 segundos), conforme as claims verificadas do access token. Um timestamp TOTP ausente, inválido ou futuro não satisfaz a guarda. A renovação do access token mantém como referência o timestamp do TOTP. Com uma sessão autenticada e acesso ao tenant, o painel encaminha para `/admin/mfa` quando é necessário confirmar um novo código. As APIs administrativas respondem HTTP 401 enquanto o MFA estiver pendente.

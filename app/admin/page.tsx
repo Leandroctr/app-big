@@ -8,7 +8,7 @@ import { AdminPushForm } from "@/components/admin-push-form";
 import { AdminShell } from "@/components/admin-shell";
 import { getAdminBrand } from "@/lib/admin-brand.server";
 import { getGa4Period } from "@/lib/admin-ga4.server";
-import { requireTenantAccess } from "@/lib/admin-identity.server";
+import { getAdminPageRedirect, requireTenantAccess } from "@/lib/admin-identity.server";
 import {
   getOneSignalCampaignReports,
   getOneSignalStock,
@@ -75,7 +75,7 @@ async function OneSignalStock({ config }: { config: OneSignalMetricsConfig }) {
 
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ view?: string; period?: string | string[] }> }) {
   const currentAdmin = await requireTenantAccess();
-  if (!currentAdmin) redirect("/admin/login");
+  if (!currentAdmin) redirect(await getAdminPageRedirect());
 
   const { view, period } = await searchParams;
   const superAdmin = currentAdmin.role === "super_admin";

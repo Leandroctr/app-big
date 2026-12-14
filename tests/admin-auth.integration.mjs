@@ -354,13 +354,13 @@ if (!runRealTests) {
         ["/api/admin/settings", { method: "POST" }, 401],
         ["/api/admin/upload", { method: "POST" }, 401],
         ["/api/push/send", { method: "POST" }, 401],
-        ["/api/admin/admins", { method: "GET" }, 403],
-        ["/api/admin/admins", { method: "POST" }, 403],
-        [`/api/admin/admins/${identities.allowed.adminUserId}`, { method: "PATCH" }, 403],
+        ["/api/admin/admins", { method: "GET" }, 401],
+        ["/api/admin/admins", { method: "POST" }, 401],
+        [`/api/admin/admins/${identities.allowed.adminUserId}`, { method: "PATCH" }, 401],
         [
           `/api/admin/admins/${identities.allowed.adminUserId}/access`,
           { method: "PATCH" },
-          403,
+          401,
         ],
       ];
 

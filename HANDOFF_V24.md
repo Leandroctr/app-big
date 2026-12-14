@@ -71,7 +71,9 @@ O congelamento V2.3 foi registrado na [Base oficial](https://github.com/Leandroc
 
 | Origem publicada | SHA na main | Deployment ativo | CI integrada |
 | --- | --- | --- | --- |
-| [Admin BigPix](https://pwa.app-bigpix.com/admin) | `9d8ff635ef2ed10b20f404f30e36c26d543cec50` | `dpl_Ey7mr64XrWKJhX9PD3ZNHvjbKKSe` | [CI](https://github.com/Leandroctr/app-big/actions/runs/48124043046) |
+| [Admin BigPix](https://pwa.app-bigpix.com/admin) | `9d8ff635ef2ed10b20f404f30e36c26d543cec50` | `dpl_8RYZ4SeSCkD5VcbXCgye3P4Yhoju` | [CI](https://github.com/Leandroctr/app-big/actions/runs/48124043046) |
+
+Os redeploys da chave OneSignal substituíram o deployment anterior `dpl_Ey7mr64XrWKJhX9PD3ZNHvjbKKSe`.
 
 O smoke HTTP do Admin conferiu identidade BigPix, Central, settings com no-store, manifest, worker, cabeçalhos e redirecionamento anônimo de rotas administrativas para o login. Login autenticado em Production, MFA/AAL2 e teste físico do dispositivo ficam sem evidência nova neste deployment. As evidências anteriores dos dois tenants sintéticos permanecem vinculadas à homologação de staging.
 
