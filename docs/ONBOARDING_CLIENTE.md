@@ -227,3 +227,7 @@ Verificar:
 - se env `NEXT_PUBLIC_` exige rebuild;
 - cache do navegador.
 
+
+## Ficha operacional White Label futura — Push A4.9.1
+
+Para cada marca registrar projeto, domínio HTTPS canônico, responsável pelo aparelho, data de autorização, verificação do App ID e situação da homologação. Manter o Subscription ID exclusivamente na configuração server-side de produção `ONESIGNAL_TEST_SUBSCRIPTION_ID` do projeto autorizado, sem copiá-lo para a ficha ou entre marcas. Confirmar a inscrição única com permissão granted, MFA e ambiente de produção identificado antes de autorizar um teste. Revogar a autorização operacional ao trocar o aparelho. O coletivo depende de aprovação separada.

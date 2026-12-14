@@ -10,45 +10,47 @@ type SendStatus = {
 };
 
 type SendResult = {
+  ok?: boolean;
   error?: string;
-  recipients?: number;
+  outcome?: "accepted" | "partial" | "unknown" | "rejected";
   targetCount?: number;
 };
 
-export function AdminPushForm({ brand, estimate }: { brand: AdminIdentity; estimate: number | null }) {
+export function AdminPushForm({ brand, estimate }: { brand: AdminIdentity; estimate: { test: number; testConfigured: boolean; all: null } | null }) {
   const [status, setStatus] = useState<SendStatus>({
     type: "idle",
     message: "",
   });
   const [isSending, setIsSending] = useState(false);
+  const sending = useRef(false);
+  const form = useRef<HTMLFormElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
-  const [pending, setPending] = useState<{ data: FormData; target: "test" | "all" } | null>(null);
+  const [pending, setPending] = useState<{ data: FormData; operationId: string; target: "test" | "all" } | null>(null);
 
-  function confirmSend(data: FormData, target: "test" | "all") {
-    setPending({ data, target });
+  function confirmSend(target: "test" | "all") {
+    if (sending.current || dialog.current?.open || !estimate?.[target] || !form.current?.reportValidity()) return;
+    const data = new FormData(form.current);
+    if (!String(data.get("title")).trim() || !String(data.get("message")).trim()) {
+      setStatus({ type: "error", message: "Preencha título e mensagem antes de enviar." });
+      return;
+    }
+    setPending({ data, target, operationId: crypto.randomUUID() });
     dialog.current?.showModal();
   }
 
   function acceptSend() {
-    if (!pending || isSending) return;
+    if (!pending || sending.current || !dialog.current?.open) return;
+    sending.current = true;
     const { data, target } = pending;
     setPending(null);
     dialog.current?.close();
-    void sendPush(data, target);
+    void sendPush(data, target, pending.operationId);
   }
 
-  async function sendPush(formData: FormData, targetType: "test" | "all") {
+  async function sendPush(formData: FormData, targetType: "test" | "all", operationId: string) {
     const title = String(formData.get("title") || "").trim();
     const message = String(formData.get("message") || "").trim();
     const targetUrl = String(formData.get("targetUrl") || "").trim();
-
-    if (!title || !message) {
-      setStatus({
-        type: "error",
-        message: "Preencha titulo e mensagem antes de enviar.",
-      });
-      return;
-    }
 
     setIsSending(true);
     setStatus({ type: "idle", message: "" });
@@ -63,44 +65,31 @@ export function AdminPushForm({ brand, estimate }: { brand: AdminIdentity; estim
           title,
           message,
           targetUrl,
-          targetType,
+          targetType, operationId,
         }),
       });
 
       const result = (await response.json().catch(() => null)) as SendResult | null;
-      const recipientCount = result?.recipients ?? result?.targetCount;
-
-      setStatus({
-        type: response.ok ? "success" : "error",
-        message:
-          result?.error ||
-          (response.ok
-            ? recipientCount === undefined ? "Envio confirmado. Total de destinatários indisponível." : `Push enviado para ${recipientCount} inscrito(s).`
-            : "Falha ao enviar push."),
-      });
+      if (response.ok && result?.ok && (result.outcome === "accepted" || result.outcome === "partial")) {
+        const warning = result.outcome === "partial";
+        setStatus({
+          type: warning ? "error" : "success",
+          message: `Selecionados: ${result.targetCount}. Mensagem aceita pelo OneSignal${warning ? " com ressalvas" : ""}. Confira as entregas no histórico.`,
+        });
+      } else {
+        setStatus({ type: "error", message: result?.error ?? "Resultado indeterminado. Confira o histórico antes de reenviar." });
+      }
     } catch {
-      setStatus({
-        type: "error",
-        message: "Nao foi possivel conectar com a API de envio.",
-      });
+      setStatus({ type: "error", message: "Resultado indeterminado. Confira o OneSignal antes de reenviar." });
     } finally {
+      sending.current = false;
       setIsSending(false);
     }
   }
 
   return (
     <>
-    <form className="grid gap-4 input-divider" onSubmit={(event) => {
-      event.preventDefault();
-      const submitter = (event.nativeEvent as SubmitEvent).submitter;
-      const target = submitter?.getAttribute("value") === "all" ? "all" : "test";
-      const data = new FormData(event.currentTarget);
-      if (!String(data.get("title") ?? "").trim() || !String(data.get("message") ?? "").trim()) {
-        setStatus({ type: "error", message: "Preencha título e mensagem antes de enviar." });
-        return;
-      }
-      confirmSend(data, target);
-    }}>
+    <form ref={form} className="grid gap-4 input-divider" onSubmit={event => event.preventDefault()}>
       <label className="grid gap-2 text-sm font-semibold text-slate-700">
         Titulo
         <input
@@ -132,22 +121,26 @@ export function AdminPushForm({ brand, estimate }: { brand: AdminIdentity; estim
         />
       </label>
 
+      {!estimate?.test && <p>{estimate?.testConfigured === false
+        ? "Aparelho de teste não configurado." : "Aparelho de teste indisponível."}</p>}
+      <p>Envio coletivo bloqueado até a proteção contra duplicidade e a reconciliação das pendências.</p>
       <div className="grid grid-cols-2 gap-3">
         <button
           className="min-h-12 rounded-lg border border-slate-300 bg-white px-4 text-sm font-bold text-slate-900 disabled:cursor-not-allowed disabled:opacity-60"
-          disabled={isSending}
-          value="test"
-          type="submit"
+          disabled={isSending || !estimate?.test}
+          onClick={() => confirmSend("test")}
+          onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); }}
+          type="button"
         >
-          {isSending ? "Enviando..." : "Enviar teste"}
+          {isSending ? "Enviando..." : "Testar aparelho autorizado"}
         </button>
         <button
           className="primary min-h-12 rounded-lg px-4 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-60"
-          disabled={isSending}
-          value="all"
-          type="submit"
+          disabled
+          onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); }}
+          type="button"
         >
-          {isSending ? "Enviando..." : "Enviar para todos"}
+          Enviar para todos
         </button>
       </div>
 
@@ -169,14 +162,14 @@ export function AdminPushForm({ brand, estimate }: { brand: AdminIdentity; estim
       <h2 id="confirm-push-title">Confirmar envio</h2>
       {pending ? (
         <>
-          <p>{pending.target === "test" ? "Enviar notificação de teste" : "Enviar campanha de notificações"} para {brand.name}.</p>
+          <p>{pending.target === "test" ? "Enviar teste ao aparelho autorizado" : "Enviar campanha de notificações"} para {brand.name}.</p>
           <p>Campanha: {String(pending.data.get("title") || "").trim()}</p>
-          <p>Destinatários estimados: {estimate === null ? "indisponível" : new Intl.NumberFormat("pt-BR").format(Math.min(estimate, pending.target === "test" ? 1 : 10000))}.</p>
-          <p>A estimativa usa registros com permissão concedida. O total final é calculado no envio.</p>
+          <p>Destinatários estimados: {new Intl.NumberFormat("pt-BR").format(estimate?.[pending.target] ?? 0)}.</p>
+          <p>A elegibilidade será conferida no envio. A seleção não garante entrega.</p>
         </>
       ) : null}
       <div className="flex flex-wrap gap-3">
-        <button type="button" className="primary" onClick={acceptSend}>Confirmar envio</button>
+        <button type="button" className="primary" disabled={isSending || !pending} onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); }} onClick={acceptSend}>Confirmar envio</button>
         <button type="button" className="subtle-link" onClick={() => dialog.current?.close()}>Cancelar</button>
       </div>
     </dialog>

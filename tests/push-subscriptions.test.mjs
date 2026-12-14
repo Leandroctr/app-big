@@ -89,5 +89,8 @@ test("existing tenant filters remain present in panel and push send", () => {
     const query = overview.split(`.from("${table}")`)[1];
     assert.match(query?.split(";")[0] ?? "", /\.eq\("tenant_domain", tenant\)/);
   }
-  assert.match(send, /\.eq\("tenant_domain", settings\.tenantDomain\)/);
+  assert.match(send, /selectRecipients\(db, scope, targetType\)/);
+  const selection = readFileSync("lib/push-recipients.server.ts", "utf8");
+  assert.match(selection, /\.eq\("tenant_domain", scope\.tenantDomain\)/);
+  assert.match(selection, /\.eq\("onesignal_app_id", scope\.appId\)/);
 });
