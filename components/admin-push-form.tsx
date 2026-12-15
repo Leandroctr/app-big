@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 import { AdminBrand, type AdminIdentity } from "@/components/admin-brand";
 import { appConfig } from "@/lib/app-config";
 
@@ -18,6 +18,10 @@ type SendResult = {
   targetUrl?: string;
 };
 
+function preventRepeatedEnter(event: KeyboardEvent<HTMLElement>) {
+  if (event.key === "Enter" && event.repeat) event.preventDefault();
+}
+
 export function AdminPushForm({ brand, estimate }: { brand: AdminIdentity; estimate: { test: number; testConfigured: boolean; collective: boolean } | null }) {
   const [status, setStatus] = useState<SendStatus>({
     type: "idle",
@@ -27,6 +31,7 @@ export function AdminPushForm({ brand, estimate }: { brand: AdminIdentity; estim
   const sending = useRef(false);
   const form = useRef<HTMLFormElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  const cancelButton = useRef<HTMLButtonElement>(null);
   const [pending, setPending] = useState<{ data: FormData; operationId: string; target: "test" | "all"; count: number; confirmation?: string; url?: string } | null>(null);
 
   async function confirmSend(target: "test" | "all") {
@@ -64,6 +69,7 @@ export function AdminPushForm({ brand, estimate }: { brand: AdminIdentity; estim
       setPending({ ...draft, target, count: 1 });
     }
     dialog.current?.showModal();
+    cancelButton.current?.focus();
   }
 
   function acceptSend() {
@@ -117,7 +123,7 @@ export function AdminPushForm({ brand, estimate }: { brand: AdminIdentity; estim
 
   return (
     <>
-    <form ref={form} className="grid gap-4 input-divider" onSubmit={event => event.preventDefault()}>
+    <form ref={form} className="grid gap-4 input-divider" onKeyDown={preventRepeatedEnter} onSubmit={event => event.preventDefault()}>
       <label className="grid gap-2 text-sm font-semibold text-slate-700">
         Titulo
         <input
@@ -159,7 +165,6 @@ export function AdminPushForm({ brand, estimate }: { brand: AdminIdentity; estim
           className="min-h-12 rounded-lg border border-slate-300 bg-white px-4 text-sm font-bold text-slate-900 disabled:cursor-not-allowed disabled:opacity-60"
           disabled={isSending || !estimate?.test}
           onClick={() => confirmSend("test")}
-          onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); }}
           type="button"
         >
           {isSending ? "Enviando..." : "Testar aparelho autorizado"}
@@ -168,7 +173,6 @@ export function AdminPushForm({ brand, estimate }: { brand: AdminIdentity; estim
           className="primary min-h-12 rounded-lg px-4 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-60"
           disabled={isSending || !estimate?.collective}
           onClick={() => confirmSend("all")}
-          onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); }}
           type="button"
         >
           Enviar para todos
@@ -188,7 +192,7 @@ export function AdminPushForm({ brand, estimate }: { brand: AdminIdentity; estim
         </p>
       ) : null}
     </form>
-    <dialog ref={dialog} aria-labelledby="confirm-push-title" onClose={() => setPending(null)}>
+    <dialog ref={dialog} aria-labelledby="confirm-push-title" onKeyDown={preventRepeatedEnter} onClose={() => setPending(null)}>
       <div className="card-heading"><AdminBrand {...brand} /></div>
       <h2 id="confirm-push-title">Confirmar envio</h2>
       {pending ? (
@@ -205,8 +209,8 @@ export function AdminPushForm({ brand, estimate }: { brand: AdminIdentity; estim
         </>
       ) : null}
       <div className="flex flex-wrap gap-3">
-        <button type="button" className="primary" disabled={isSending || !pending} onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); }} onClick={acceptSend}>Confirmar envio</button>
-        <button type="button" className="subtle-link" onClick={() => dialog.current?.close()}>Cancelar</button>
+        <button type="button" className="primary" disabled={isSending || !pending} onClick={acceptSend}>Confirmar envio</button>
+        <button ref={cancelButton} type="button" className="subtle-link" onClick={() => dialog.current?.close()}>Cancelar</button>
       </div>
     </dialog>
     </>

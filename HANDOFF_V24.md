@@ -126,7 +126,7 @@ O [handoff anterior imutável](https://github.com/Leandroctr/app-big/blob/571795
 
 ### Roteiro de homologação após A5.4.5
 
-Os itens 1 e 2 foram concluídos com a homologação visual e a validação HMAC. O item 3 depende de autorização separada.
+Os itens 1 e 2 foram concluídos com a homologação visual e a validação HMAC. O exercício local do item 3 está registrado na A5.7. A liberação coletiva depende de autorização separada.
 
 1. Leandro entra com MFA, confere Dashboard e Notificações → Nova campanha. Confirmar identidade, indicador, histórico, teste autorizado visível e “Enviar para todos” desabilitado com “Envio coletivo bloqueado até a homologação e liberação autorizada.” Não clicar em teste, forçar diálogo ou enviar POST. Registrar resultado sanitizado.
 2. Propor para aprovação um autodiagnóstico administrativo server-side com MFA, tenant e no-store. Usar a mesma função e chave real, estado somente leitura, conteúdo fixo e audiência sintética não despachável. Validar prova original e adulterações internamente. Retornar apenas indicadores, sem token, entrada arbitrária, reserva, escrita ou transporte.
@@ -142,6 +142,12 @@ Os itens 1 e 2 foram concluídos com a homologação visual e a validação HMAC
 - O papel PostgreSQL `auditor_ro` permanece no PWA-WL com `LOGIN` e `CONNECT`. O catálogo mostrou zero sessões na amostra, ausência de `BYPASSRLS` e de vínculos com outros papéis, grants `SELECT` em `push_campaigns`, `push_subscriptions`, `app_settings`, `admin_users` e `admin_tenant_access`, com RLS ativa. Como nenhuma policy se aplica ao papel nessas tabelas, os grants não dão acesso às linhas. O catálogo indica ausência de privilégios para ler `push_dispatch_locks`, escrever nas tabelas examinadas ou executar as três RPCs de reserva. Ainda pode estabelecer sessão se tiver autenticação válida. O vínculo ao Team do Supabase é independente do papel no banco. Ao confirmar que o papel foi aposentado, a intervenção mínima indicada antes da liberação coletiva é desabilitar apenas o login em etapa autorizada, preservando o papel. [Projeto PWA-WL](https://supabase.com/dashboard/project/myivwdbnpbuooncehwds)
 - Os privilégios de `postgres`, de `service_role` no banco compartilhado e do administrador OneSignal são capacidades administrativas deliberadas, sujeitas às regras acima. A configuração `service_role` server-side tem alcance transversal. As rotas legadas das outras 11 marcas seguem a proibição de envio. O inventário de replicação deve retomar os escopos restantes dos GitHub Apps e os consumidores externos ainda sem comprovação. A inclusão automática de committers no time Vercel fica como revisão opcional.
 - **Parecer de Claude: GO para homologação controlada, sem disparos reais. Liberação coletiva pendente.** Antes dela, tratar o acesso residual de `auditor_ro`, reconfirmar o destino dos aliases autorizados, aprovar o procedimento de reconciliação e obter autorização expressa de Leandro. A política de envio segue com `collectiveEnabled() = false`.
+
+## A5.7 — Homologação local da confirmação coletiva
+
+- **A5.7.1.** No SHA `9f2dc78d710e4fe085a8804412c245c5e09eb68c`, passaram 40 testes de proteção de push e 14 cenários de interface no Chrome. Foram exercitados diálogo e dados da campanha, cancelamento, confirmação expirada ou desatualizada, mudança de audiência com a mesma contagem, duplicidade e mensagens de falha. O ensaio identificou que Enter era bloqueado nos botões de preparação e confirmação.
+- **A5.7.2.** Enter voltou a ativar os botões em foco. O formulário cancela a submissão implícita, o diálogo abre com foco em **Cancelar** e a repetição de Enter é bloqueada no formulário e no diálogo. A confirmação exige uma nova ativação. Passaram 41 testes de proteção de push e 17 cenários automatizados no Chrome, incluindo a repetição simulada durante e após a preparação, a proteção contra cliques duplicados e o teste individual. A verificação manual no Chrome também confirmou Enter nos campos e nos botões, Espaço e Esc.
+- As duas etapas usaram respostas sintéticas em memória, com zero reservas reais, escritas de campanhas ou chamadas ao OneSignal. `collectiveEnabled()` permanece `false`. A liberação coletiva segue pendente.
 
 ## Landings, GA4 e coletor
 
