@@ -1,11 +1,11 @@
 # Handoff White Label V2.4 — 15/12/2026
 
-## Retomada imediata | A5.9.1
+## Retomada imediata | A5.9.3
 
-**BigPix é o piloto. Coletivo bloqueado.** A reconciliação administrativa foi aprovada na A5.8. A A5.9.1 prepara a configuração localmente. A ativação e cada envio real dependem de autorização específica de Leandro. Ver [procedimento de ativação e desativação](#a591--preparação-da-liberação-coletiva).
+**Homologação coletiva do BigPix encerrada.** O envio coletivo está habilitado apenas em Production do BigPix. Cada novo envio real exige autorização específica de Leandro. A replicação da V2.4 segue pendente. Ver [resultado da homologação](#a593--encerramento-da-homologação-coletiva-do-bigpix) e [procedimento de ativação e desativação](#a591--preparação-da-liberação-coletiva).
 
 - [Admin](https://pwa.app-bigpix.com/admin) · [Central](https://pwa.app-bigpix.com/instalar) · [Vercel moline/app-big](https://vercel.com/moline/app-big) · Supabase **PWA-WL** compartilhado.
-- Main de referência `de63691f0a49ce083a4bdfe4c49a1332e9684b7c`, [deployment READY `dpl_BBtS8cCSXbMpMrd1RanmthCDg89d`](https://vercel.com/moline/app-big/BBtS8cCSXbMpMrd1RanmthCDg89d) em `pwa.app-bigpix.com`, conferido na A5.7.3. A rota temporária foi retirada na A5.5.4 pelo [PR #31](https://github.com/Leandroctr/app-big/pull/31). Verificar novamente as referências antes de qualquer ação autorizada.
+- Main de referência `623568e7d52430d480e90d2268ba69b74b3bd317`, [deployment ativo `dpl_9cvx2sQc6bqRFd8zUYUuuP4dUG9f`](https://vercel.com/moline/app-big/9cvx2sQc6bqRFd8zUYUuuP4dUG9f) em estado `READY` no alias `pwa.app-bigpix.com`, reconfirmado na A5.9.3. A rota temporária foi retirada na A5.5.4 pelo [PR #31](https://github.com/Leandroctr/app-big/pull/31). Verificar novamente as referências antes de qualquer ação autorizada.
 - Em 15/12/2026, Leandro informou HTTP 200 no ensaio com MFA e aprovou a chave HMAC real. A homologação ocorreu na main `a5ed4c8e38c221eb390e26892d4b41dd14c13bb4`, no deployment `dpl_5qxGQQV8eHSCpNwAaELxUcYskgxs`. O deployment anterior ao ensaio era `dpl_445QiLRwwY4qxKnMJuo5P1w2KAQA`. [Registro da homologação e dos acessos históricos](docs/AUDIT_REPORT.md#a553--homologação-humana-e-retirada-do-diagnóstico-hmac)
 - Nenhum app está em produção comercial. Production da Vercel e PWA-WL existentes servem para desenvolvimento, preparação e homologação. Usar dados controlados e operações identificáveis. Não criar staging, banco paralelo ou projeto extra. Preservar controles CETEC, tenants, dados e credenciais. Cada envio real exige autorização específica.
 
@@ -13,7 +13,7 @@
 
 **Até a etapa autorizada de replicação da V2.4, nenhum push será realizado nos repositórios das outras 11 marcas.** Esta restrição temporária prevalece sobre as instruções genéricas de distribuição e sincronização individual.
 
-**Até a replicação da V2.4, não usar o envio de notificações (teste ou coletivo) nos painéis administrativos das outras 11 marcas.** Essas marcas ainda executam a rota antiga de envio: o teste pode atingir o inscrito mais recente da base, não há trava contra duplicidade nem idempotência, e falhas de transporte são registradas como "failed" sem confirmação. O envio de notificações é permitido somente no BigPix, pelo teste individual autorizado.
+**Até a replicação da V2.4, não usar o envio de notificações (teste ou coletivo) nos painéis administrativos das outras 11 marcas.** Essas marcas ainda executam a rota antiga de envio: o teste pode atingir o inscrito mais recente da base, não há trava contra duplicidade nem idempotência, e falhas de transporte são registradas como "failed" sem confirmação. O teste individual e o envio coletivo ficam restritos ao painel canônico do BigPix, com MFA e autorização específica para cada disparo real.
 
 | Responsável | Atribuição |
 | --- | --- |
@@ -141,7 +141,7 @@ Os itens 1 e 2 foram concluídos com a homologação visual e a validação HMAC
 - Leandro informou a remoção dos acessos CETEC no OneSignal e na equipe do Supabase. A conferência em leitura encontrou um administrador e zero convites no OneSignal, um proprietário na equipe Supabase e nenhuma conta CETEC nessas listas. A conferência anterior do GitHub confirmou somente `Leandroctr` com acesso direto ao `app-big`, zero convites e zero chaves de deploy. Os escopos dos GitHub Apps ficaram parcialmente verificados. [Equipe OneSignal](https://dashboard.onesignal.com/organizations/fb0f3a27-3751-465b-b90e-f9a3c175278a/team) · [Equipe Supabase](https://supabase.com/dashboard/org/yvjujybicuukbmuqhbzz/team) · [Acessos GitHub](https://github.com/Leandroctr/app-big/settings/access)
 - No inventário da A5.6.2, o papel PostgreSQL `auditor_ro` ainda tinha `LOGIN` e `CONNECT`, sem sessões, `BYPASSRLS` ou outros papéis concedidos a ele. Os grants de leitura examinados em `push_campaigns`, `push_subscriptions`, `app_settings`, `admin_users` e `admin_tenant_access` estavam sujeitos à RLS, sem policy aplicável ao papel. O catálogo também indicava ausência de privilégios para ler `push_dispatch_locks`, escrever nas tabelas examinadas ou executar as três RPCs de reserva. O acesso à equipe Supabase é independente desse papel. A A5.8.1 desabilitou o login e preservou o papel e os grants. [Projeto PWA-WL](https://supabase.com/dashboard/project/myivwdbnpbuooncehwds)
 - Os privilégios de `postgres`, de `service_role` no banco compartilhado e do administrador OneSignal são capacidades administrativas deliberadas, sujeitas às regras acima. A configuração `service_role` server-side tem alcance transversal. As rotas legadas das outras 11 marcas seguem a proibição de envio. O inventário de replicação deve retomar os escopos restantes dos GitHub Apps e os consumidores externos ainda sem comprovação. A inclusão automática de committers no time Vercel fica como revisão opcional.
-- **Parecer de Claude na A5.6.2: GO para homologação controlada, sem disparos reais.** Os encerramentos da A5.7 e da A5.8 estão registrados abaixo. A liberação coletiva segue pendente de autorização expressa de Leandro.
+- **Parecer de Claude na A5.6.2: GO para homologação controlada, sem disparos reais.** Os encerramentos da A5.7 e da A5.8 estão registrados abaixo. A autorização posterior de Leandro para a ativação exclusiva do BigPix está registrada na A5.9.2.
 
 ## A5.7 — Homologação local da confirmação coletiva
 
@@ -166,6 +166,19 @@ O painel e a rota de envio consultam a mesma política server-side. Apenas `PUSH
 4. **Preservar operações em andamento.** A desativação não interrompe operações que já começaram. Acompanhar essas execuções e manter suas reservas até a conclusão ou a reconciliação pelo roteiro aprovado. Conferir que deployments antigos com a configuração coletiva habilitada não atendem o fluxo de envio. Qualquer promoção ou restauração de um desses deployments exige revisão e autorização específicas.
 
 [Variáveis de sistema da Vercel](https://vercel.com/docs/environment-variables/system-environment-variables#vercel_env) · [Aplicação de alterações a novos deployments](https://vercel.com/docs/environment-variables/managing-environment-variables)
+
+## A5.9.2 — Integração e ativação exclusiva do BigPix
+
+- O [PR #34](https://github.com/Leandroctr/app-big/pull/34), HEAD `e167f7f7b2c1d076bff19123e7ce4e5e59b2e951`, foi integrado por merge commit em `623568e7d52430d480e90d2268ba69b74b3bd317`. A [CI da main](https://github.com/Leandroctr/app-big/actions/runs/49654123123) passou. O [primeiro deployment](https://vercel.com/moline/app-big/EiTbK6yxZf7JhqRgahFExLC21Z5L), `dpl_EiTbK6yxZf7JhqRgahFExLC21Z5L`, chegou a `READY` no alias oficial com o coletivo bloqueado pela ausência da variável.
+- Após confirmar zero campanhas coletivas pendentes e zero reservas ocupadas, `PUSH_COLLECTIVE_ENABLED=true` foi configurada exclusivamente em Production de `moline/app-big`. A [republicação do mesmo SHA](https://vercel.com/moline/app-big/9cvx2sQc6bqRFd8zUYUuuP4dUG9f) gerou `dpl_9cvx2sQc6bqRFd8zUYUuuP4dUG9f`, `READY` no alias `pwa.app-bigpix.com`. O painel com MFA mostrou **Enviar para todos** habilitado. O [Preview do PR](https://vercel.com/moline/app-big/GYJxCBfMF8drMXj7pnSnWjopctsn) permaneceu bloqueado.
+- A referência de retorno autorizado é [`dpl_BBtS8cCSXbMpMrd1RanmthCDg89d`](https://vercel.com/moline/app-big/BBtS8cCSXbMpMrd1RanmthCDg89d), SHA `de63691f0a49ce083a4bdfe4c49a1332e9684b7c`, com o coletivo bloqueado. Nenhum retorno foi executado.
+
+## A5.9.3 — Encerramento da homologação coletiva do BigPix
+
+- Em 15/12/2026, às **18:46 BRT**, Leandro realizou pessoalmente o primeiro disparo coletivo real, **BIGPIX**, e confirmou o recebimento no iPhone.
+- O [Supabase PWA-WL](https://supabase.com/dashboard/project/myivwdbnpbuooncehwds) registrou uma única campanha coletiva no intervalo consultado, ID `4b1cee37-4fa6-4829-b35c-a2d95889e791`, com **88 destinatários selecionados**, estado `sent` e horário de aceite **18:46:12 BRT**. A trilha administrativa registrou `push.partial`, com HTTP 200, aceite do provedor e persistência confirmados, no deployment ativo. A reserva foi liberada às **18:46:13 BRT** e ficou com versão `1` e sem proprietário. A consulta encontrou zero campanhas coletivas pendentes e zero reservas ocupadas no App ID.
+- O [relatório do OneSignal](https://dashboard.onesignal.com/apps/b80a63c6-6c72-4852-ab2d-64d8bd3236ce/push/1f1ac466-6c73-4883-997b-8bbc3b0ef33c) confirmou uma única mensagem da API no horário da homologação. O painel do provedor mostrou **80 envios**, **40 entregas** e **40 inscrições canceladas** no momento da consulta. O ID da mensagem corresponde ao registro no Supabase, sem duplicidade nos dois históricos no intervalo conferido.
+- **A5.9 encerrada para o piloto BigPix.** O envio coletivo segue habilitado exclusivamente em Production do BigPix. As outras 11 marcas e Preview permanecem fora da liberação. A conferência foi somente de leitura e não iniciou outro disparo ou replicação.
 
 ## Landings, GA4 e coletor
 
