@@ -33,7 +33,8 @@ export async function POST(request: Request) {
       url.origin !== bigPixOrigin || request.headers.get("origin") !== bigPixOrigin) {
     return new Response(null, { status: 404, headers: noStore });
   }
-  if (url.search || request.body !== null) {
+  const contentLength = request.headers.get("content-length");
+  if (url.search || (contentLength !== null && contentLength !== "0") || (await request.text()) !== "") {
     return new Response(null, { status: 400, headers: noStore });
   }
   if (!(await requireTenantAccess().catch(() => null))) {

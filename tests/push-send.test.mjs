@@ -551,9 +551,11 @@ function setupConfirmationCheck(t) {
   return f;
 }
 
-function runConfirmationCheck({ url = confirmationCheckUrl, origin = bigPixOrigin, body } = {}) {
-  const headers = origin === null ? undefined : { Origin: origin };
-  return checkConfirmationKey(new Request(url, { method: "POST", headers, body }));
+function runConfirmationCheck({ url = confirmationCheckUrl, origin = bigPixOrigin, body, contentLength } = {}) {
+  const headers = new Headers();
+  if (origin !== null) headers.set("Origin", origin);
+  if (contentLength !== undefined) headers.set("Content-Length", contentLength);
+  return checkConfirmationKey(new Request(url, { method: "POST", headers, body, duplex: "half" }));
 }
 
 test("confirmation check returns only five passing indicators with a synthetic key", async t => {
@@ -563,6 +565,20 @@ test("confirmation check returns only five passing indicators with a synthetic k
   assert.equal(response.headers.get("cache-control"), "no-store");
   assert.equal(response.headers.has("set-cookie"), false);
   assert.equal(await response.text() === JSON.stringify(confirmationIndicators), true, "only the boolean indicators are returned");
+});
+
+test("confirmation check accepts an empty request stream with or without Content-Length zero", async t => {
+  setupConfirmationCheck(t);
+  for (const contentLength of [undefined, "0"]) {
+    const body = new ReadableStream({
+      start(controller) {
+        controller.close();
+      },
+    });
+    const response = await runConfirmationCheck({ body, contentLength });
+    assert.equal(response.status, 200);
+    assert.equal(await response.text() === JSON.stringify(confirmationIndicators), true, "all five indicators are positive");
+  }
 });
 
 test("confirmation check fails closed without a usable key", async t => {
@@ -604,6 +620,9 @@ test("confirmation check requires the tenant and MFA guard and accepts no reques
   const f = setupConfirmationCheck(t);
   for (const request of [
     { body: "{}" },
+    { contentLength: "1" },
+    { contentLength: "00" },
+    { body: "{}", contentLength: "0" },
     { body: JSON.stringify({ clock: 0, version: "1" }) },
     { url: confirmationCheckUrl + "?clock=0&version=1" },
   ]) {
