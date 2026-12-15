@@ -1,6 +1,5 @@
 import "server-only";
 
-// Operational release requires a separate reviewed change. Installing the RPCs cannot enable sends.
 export function collectiveEnabled(): boolean {
-  return false;
+  return process.env.VERCEL_ENV === "production" && process.env.PUSH_COLLECTIVE_ENABLED === "true";
 }

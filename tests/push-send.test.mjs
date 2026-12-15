@@ -16,7 +16,6 @@ const payload = { title: "synthetic-title", message: "synthetic-text", targetTyp
 
 const modules = {
   "server-only": "",
-  "@/lib/push-dispatch-policy.server": "export const collectiveEnabled = () => globalThis.fixture.unlocked === true",
   "next/server": "export const NextResponse = Response",
   "@/lib/app-config": "export const appConfig = globalThis.pushTestConfig",
   "@/lib/app-settings": "export const extractHostname = value => new URL(value).hostname",
@@ -49,13 +48,15 @@ const { checkDispatch } = await import("../lib/push-dispatch.server.ts");
 loader.deregister();
 
 function setup(t) {
-  const saved = [process.env.ONESIGNAL_TEST_SUBSCRIPTION_ID, process.env.ONESIGNAL_REST_API_KEY, process.env.VERCEL_ENV, process.env.PUSH_CONFIRMATION_SECRET];
+  const envNames = ["ONESIGNAL_TEST_SUBSCRIPTION_ID", "ONESIGNAL_REST_API_KEY", "VERCEL_ENV", "PUSH_CONFIRMATION_SECRET", "PUSH_COLLECTIVE_ENABLED"];
+  const saved = envNames.map(name => process.env[name]);
   process.env.PUSH_CONFIRMATION_SECRET = randomUUID();
   process.env.VERCEL_ENV = "production";
+  delete process.env.PUSH_COLLECTIVE_ENABLED;
   process.env.ONESIGNAL_TEST_SUBSCRIPTION_ID = device;
   process.env.ONESIGNAL_REST_API_KEY = secret;
   t.after(() => {
-    for (const [index, name] of ["ONESIGNAL_TEST_SUBSCRIPTION_ID", "ONESIGNAL_REST_API_KEY", "VERCEL_ENV", "PUSH_CONFIRMATION_SECRET"].entries()) {
+    for (const [index, name] of envNames.entries()) {
       if (saved[index] === undefined) delete process.env[name];
       else process.env[name] = saved[index];
     }
@@ -293,7 +294,6 @@ test("confirmation requires a real destination choice and a synchronous double-c
   const source = readFileSync("components/admin-push-form.tsx", "utf8");
   assert.doesNotMatch(source, /type="submit"|ONESIGNAL_TEST_SUBSCRIPTION_ID|include_subscription_ids/);
   assert.match(source, /onSubmit=\{event => event.preventDefault\(\)\}/);
-  assert.equal(collectiveEnabled(), false);
   assert.match(source, /operationId: crypto.randomUUID\(\)/);
   assert.match(source, /sending\.current = true;[\s\S]*void sendPush/);
   assert.match(source, /onClick=\{acceptSend\}/);
@@ -328,6 +328,33 @@ test("exact HTTPS origin required independently of Host, preview and MFA guard",
   assert.equal(f.requests.length, 0);
   f.admin = {};
   assert.equal((await send()).status, 200);
+});
+
+test("collective policy fails closed in the admin estimate, preparation and confirmation", async t => {
+  const f = setup(t);
+  const prepare = { targetType: "all", prepare: true };
+  const confirm = { targetType: "all", confirmation: "synthetic-proof" };
+
+  for (const value of [undefined, "", "false", "1", "TRUE", " true", "true "]) {
+    if (value === undefined) delete process.env.PUSH_COLLECTIVE_ENABLED;
+    else process.env.PUSH_COLLECTIVE_ENABLED = value;
+    assert.equal(collectiveEnabled(), false, `flag: ${JSON.stringify(value)}`);
+    assert.equal((await send(prepare)).status, 409);
+    assert.equal((await send(confirm)).status, 409);
+    assert.equal((await estimatePush(f.db, settings)).collective, false);
+  }
+
+  process.env.PUSH_COLLECTIVE_ENABLED = "true";
+  for (const environment of ["preview", "development", "staging", undefined]) {
+    if (environment === undefined) delete process.env.VERCEL_ENV;
+    else process.env.VERCEL_ENV = environment;
+    assert.equal(collectiveEnabled(), false, `environment: ${environment}`);
+    assert.equal((await send(prepare)).status, 403);
+    assert.equal((await send(confirm)).status, 403);
+    assert.equal((await estimatePush(f.db, settings)).collective, false);
+  }
+  assert.equal(f.campaigns.size, 0);
+  assert.equal(f.requests.length, 0);
 });
 
 test("different simultaneous collective confirmations both fail closed before selection or reservation", async t => {
@@ -373,10 +400,9 @@ test("slow preparation leaves budget for persistence and audit without dispatch"
 
 
 // Simulate the RPC contract, including version changes on a successful reservation only.
-// The application has no environment or request switch for enabling collective dispatch.
 function collectiveFixture(t) {
   const f = setup(t);
-  f.unlocked = true;
+  process.env.PUSH_COLLECTIVE_ENABLED = "true";
   f.version = 9007199254740993n;
   f.owner = null;
   f.db.rpc = async (name, p) => {
@@ -414,6 +440,21 @@ async function prepareAll(operationId = randomUUID()) {
   assert.ok(!JSON.stringify(result).includes(device));
   return { ...draft, confirmation: result.confirmation };
 }
+
+test("removing the production flag blocks confirmation of an already prepared campaign", async t => {
+  const f = collectiveFixture(t);
+  assert.equal(collectiveEnabled(), true);
+  assert.equal((await estimatePush(f.db, settings)).collective, true);
+  const draft = await prepareAll();
+
+  delete process.env.PUSH_COLLECTIVE_ENABLED;
+  const beforeReads = f.reads;
+  assert.equal((await send(draft)).status, 409);
+  assert.equal(f.reads, beforeReads);
+  assert.equal(f.owner, null);
+  assert.equal(f.campaigns.size, 0);
+  assert.equal(f.requests.length, 0);
+});
 
 test("confirmation binds exact content, destination, audience, actor, operation and expiry", async t => {
   const f = collectiveFixture(t);
