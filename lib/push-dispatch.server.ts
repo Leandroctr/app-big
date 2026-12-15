@@ -7,12 +7,8 @@ type Scope = { appId: string; tenantDomain: string };
 type Content = { operationId: string; title: string; message: string; targetUrl: string };
 const lifetimeMs = 5 * 60_000;
 
-type DispatchStateReader = {
-  rpc(name: "push_dispatch_state", args: { p_app: string }): PromiseLike<{ data: unknown; error: unknown }>;
-};
-
-export async function checkDispatch(db: DispatchStateReader, scope: Scope, actor: string, content: Content,
-  ids: string[], proof: unknown, prepare: boolean, clock = Date.now) {
+export async function checkDispatch(db: Db, scope: Scope, actor: string, content: Content,
+  ids: string[], proof: unknown, prepare: boolean) {
   const secret = process.env.PUSH_CONFIRMATION_SECRET;
   if (!secret || secret.trim().length < 32 || !actor) return { state: "unavailable" } as const;
   try {
@@ -21,7 +17,7 @@ export async function checkDispatch(db: DispatchStateReader, scope: Scope, actor
     if (version === "busy") return { state: "busy" } as const;
     if (typeof version !== "string" || !/^(0|[1-9]\d{0,18})$/.test(version)) return { state: "unavailable" } as const;
 
-    const now = clock();
+    const now = Date.now();
     const parts = typeof proof === "string" ? /^(\d{13})\.([a-f0-9]{64})$/.exec(proof) : null;
     const expires = prepare ? now + lifetimeMs : Number(parts?.[1]);
     if (!Number.isSafeInteger(expires) || expires <= now || expires > now + lifetimeMs) {
