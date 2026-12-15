@@ -1,98 +1,161 @@
 # Handoff White Label V2.4 — 14/12/2026
 
-## Estado vigente — piloto BigPix
+## Retomada imediata | A5.4.6
 
-Nenhum aplicativo está em produção comercial. Para desenvolvimento, preparação e homologação técnica, usar exclusivamente Production da Vercel e o Supabase PWA-WL existentes. Não criar staging, bancos paralelos ou ambientes separados. Usar somente dados controlados e operações identificáveis em testes autorizados. Preservar CETEC, isolamento, credenciais, dados e demais marcas. Todo envio real exige autorização específica.
+**Última etapa técnica A5.4.5. BigPix é o piloto. Coletivo bloqueado. Nenhum envio autorizado.** Este checkpoint é exclusivamente documental. Aguardar aprovação de Leandro para integrar o documento. Conferir no GitHub o estado do PR da branch `docs/v24-handoff-20261214`. Se a main avançou, separar mudanças documentais de alterações executáveis e verificar o deployment novamente.
 
-- A3.2 e A3.4 publicaram o Admin Premium e a frase de instalação. A4.7 homologou a métrica agregada de inscrições Push ativas. Quantidades são dinâmicas.
-- A4.9.1 teve aprovação independente para publicar a proteção, com teste individual condicionado e coletivo bloqueado. A4.10 integrou o PR #27 na main `51067bf4275ab368e6a9f77b919e975b5a05bca7`. A5.2 configurou o aparelho autorizado e republicou o mesmo SHA em `dpl_xTwdm31RXGxpEw2ViWR7JwdqtwYn`, moline/app-big, pwa.app-bigpix.com.
-- A5.3 foi homologada por Leandro no iPhone com aplicativo fechado, despertar, tela bloqueada e abertura por toque. Testes 04 e 06 tiveram uma entrega, um clique e CTR de 100% após atualização. Sem correção de cliques. Os 403 históricos não se repetiram e sua causa continua indeterminada.
-- A5.4.1 identificou 21 campanhas BigPix, nenhuma em aberto e 17 tenants. A leitura da A5.4.2 confirmou os cinco pares de domínios da mesma marca e App ID, sem alterar registros.
-- Após a auditoria independente, a decisão aprovada na A5.4.2 substituiu o índice parcial por [trava por aplicativo](docs/PUSH_COLLECTIVE_PROPOSAL.md). Código e migration preparados para revisão. A migration e a concorrência real aguardam autorização. Sem liberação coletiva, merge ou publicação deste checkpoint. A auditoria anterior não aprova automaticamente o novo HEAD.
+- [Admin](https://pwa.app-bigpix.com/admin) · [Central](https://pwa.app-bigpix.com/instalar) · [Vercel moline/app-big](https://vercel.com/moline/app-big) · Supabase **PWA-WL** compartilhado.
+- Main funcional e Production no corte `571795c7816827e662a703f2febc28115d0dc038`, deployment READY `dpl_6G6KBhdgzrnCbBza42oTdM44owxw`, domínio `pwa.app-bigpix.com`. Referência anterior `dpl_xTwdm31RXGxpEw2ViWR7JwdqtwYn`. Verificar antes de qualquer ação. Um merge documental também pode provocar build automático.
+- **Próxima ação recomendada** — Leandro confere a interface bloqueada com MFA conforme o roteiro abaixo. Codex permanece em leitura até nova autorização. Nenhum pedido anterior autoriza um novo disparo, desbloqueio, merge, rollback, configuração, migration ou publicação.
+- Nenhum app está em produção comercial. Production da Vercel e PWA-WL existentes servem para desenvolvimento, preparação e homologação. Usar dados controlados e operações identificáveis. Não criar staging, banco paralelo ou projeto extra. Preservar controles CETEC, tenants, dados e credenciais. Cada envio real exige autorização específica.
 
-## Histórico anterior — referências de ambiente superadas
+## Governança e replicação definitiva
 
-## Ponto de parada
+**Até a etapa autorizada de replicação da V2.4, nenhum push será realizado nos repositórios das outras 11 marcas.** Esta restrição temporária prevalece sobre as instruções genéricas de distribuição e sincronização individual.
 
-Caminho B aprovado pelo responsável. A identidade visual do Admin Premium BigPix foi aprovada. A implementação local da Sprint 02 foi recebida e aprovada como ponto de parada. A homologação funcional segue pendente.
+**Até a replicação da V2.4, não usar o envio de notificações (teste ou coletivo) nos painéis administrativos das outras 11 marcas.** Essas marcas ainda executam a rota antiga de envio: o teste pode atingir o inscrito mais recente da base, não há trava contra duplicidade nem idempotência, e falhas de transporte são registradas como "failed" sem confirmação. O envio de notificações é permitido somente no BigPix, pelo teste individual autorizado.
 
-- Notebook MKT, PC545. Checkout C:/Projetos/app-big-admin-premium.
-- Remote: https://github.com/Leandroctr/app-big.git. Branch local: feat/v24-admin-premium.
-- Baseline da main usado no checkout: 6608e6b8dac4964e25489050018d4ca34d4f8c38. O commit que contém este arquivo é o ponto de retomada.
-- Prévia aprovada: scripts/admin-premium. Implementação funcional: app/admin e componentes/consultas administrativos documentados em docs/ADMIN_PREMIUM.md.
-- Capturas desktop e mobile: C:/Projetos/app-big-admin-premium-sprint02-capturas/capturas.zip. A referência local usada para a versão funcional foi http://127.0.0.1:4176/admin/login.
+| Responsável | Atribuição |
+| --- | --- |
+| ChatGPT | Arquitetura e decisões técnicas |
+| Codex | Execução no escopo autorizado, evidências e documentação |
+| Claude | Auditoria independente por etapa sobre o HEAD e escopo exatos |
+| Leandro | Aprovação final, homologação humana e autorização operacional |
 
-## Validação e retomada do admin
+1. Concluir integralmente a homologação BigPix antes de congelar o SHA de referência. O piloto ainda tem pendências. Validar aplicação à base oficial sob autorização própria.
+2. Inventariar todas as marcas, repositórios, domínios atuais e antigos, projetos, App IDs, integrações, schema compartilhado, escritores e referências de retorno. Confirmar a lista com Leandro antes do lote.
+3. A partir da base oficial, replicar em lote as mesmas mudanças funcionais com uma única automação determinística, versionada e repetível. Preservar por configuração domínio, destino, identidade, frase, assets, tenant, segredos e integrações de cada marca. Nunca copiar credenciais, aparelho de teste ou chave HMAC entre marcas. **Proibidas implementações improvisadas por marca.**
+4. Executar a mesma matriz de testes em todos os projetos, incluindo CETEC, MFA, isolamento, instalação, métricas, assinatura e bloqueios sem disparos. Comparar automaticamente árvores e hashes funcionais com a referência, admitindo apenas diferenças de configuração aprovadas. Conferir aliases e SHAs efetivos. Relatar divergências e pendências por projeto em relatório único. Interromper diante de desvio, corrigir a automação comum e repetir a validação.
+5. Exigir auditoria independente em cada etapa e aprovação humana final de Leandro antes da publicação. O push do piloto não distribui a versão às demais marcas. A conclusão global depende de paridade comprovada.
 
-- Aprovados 177 testes nas nove suítes locais: segurança (11), autenticação (23), upload (22), push hardening (8), PWA (70), schema baseline (8), auditoria administrativa (13), inscrições push (7) e governança de CI (15). Lint, typecheck e build passaram. npm audit registrou zero vulnerabilidades conhecidas.
-- O Chrome verificou desktop e mobile com fixtures locais, incluindo dados agregados, guardas e confirmação de envio. Nenhuma notificação real foi enviada. A implementação consulta o Supabase do tenant para registros, períodos, sincronizações, campanhas e evolução diária.
-- Suítes puladas por exigirem Supabase real, ainda pendentes em ambiente isolado autorizado: npm run test:auth:real (RUN_REAL_ADMIN_AUTH_TESTS=1) e npm run test:push-subscriptions:real (RUN_REAL_PUSH_SUBSCRIPTION_TESTS=1). Usar somente credenciais e dados de homologação.
-- Confirmar a liberação definitiva de segurança da V2.3 e concluir a homologação autenticada do Admin Premium antes de qualquer publicação.
-- OneSignal agregado, incluindo inscrições Web Push ativas, permanece pendente. GA4 e Google Ads também permanecem pendentes. Google Ads depende da elegibilidade de cada marca.
+## Retomada em Windows autorizado
 
-## Coletor próprio
+Usar PowerShell, Git para Windows e GitHub CLI autenticada na conta com acesso a Leandroctr. Em máquina nova, instalar Git e GitHub CLI pelos distribuidores oficiais ou `winget install --id Git.Git -e` e `winget install --id GitHub.cli -e`. Reabrir o terminal. Usar `gh auth login --hostname github.com --git-protocol https --web` e `gh auth setup-git` se necessário. Nunca importar perfis, tokens, cookies ou arquivos de ambiente da máquina anterior.
 
-O coletor e a homologação HTTP permanecem suspensos. Preservar Leandroctr/pwa-analytics no SHA abaa7a693b74a8a3e3cc0ca209cdcbae2c243eaf e as evidências da Sprint 03.6.
+O comando a seguir lê este checkpoint diretamente do GitHub mesmo antes do merge. Após integração e eventual remoção da branch, usar `main` após conferir o PR.
 
-- Vercel: pwa-analytics-staging na equipe moline está pausado.
-- Supabase: pwa-analytics-staging, ref uioqwtbhwctajejysfvw, continua ativo. A exclusão depende de autorização específica.
-- Procedimento de reconstrução: C:/Projetos/pwa-analytics/.local/recovery-caminho-b/RECUPERACAO.md.
+```powershell
+gh api -H "Accept: application/vnd.github.raw+json" "repos/Leandroctr/app-big/contents/HANDOFF_V24.md?ref=docs/v24-handoff-20261214"
+```
 
-## Encerramento da Sprint 03 — 08/12/2026
+Para montar a área de trabalho, executar em PowerShell. O bloco só clona diretórios ausentes, atualiza referências remotas e compara o estado. Não troca branches ou sobrescreve trabalho local.
 
-O responsável avaliou o Admin Premium C2/C3 e aprovou definitivamente a identidade visual. Esta aprovação encerra o redesign local. A homologação autenticada e a liberação definitiva da V2.3 seguem como condições para publicação.
+```powershell
+$ErrorActionPreference = 'Stop'
+gh auth status --hostname github.com
+if ($LASTEXITCODE) { throw 'Autenticar o GitHub antes de continuar' }
+New-Item -ItemType Directory -Force -Path C:\Projetos | Out-Null
+Set-Location C:\Projetos
+$repos = [ordered]@{
+  'app-big' = 'app-big-admin-premium'
+  'pwa-install-landings' = 'pwa-install-landings'
+  'pwa-white-label-base' = 'pwa-white-label-base'
+  'pwa-analytics' = 'pwa-analytics'
+}
+foreach ($repo in $repos.Keys) {
+  $dir = Join-Path 'C:\Projetos' $repos[$repo]
+  $url = "https://github.com/Leandroctr/$repo.git"
+  if (!(Test-Path -LiteralPath $dir)) {
+    git clone $url $dir
+    if ($LASTEXITCODE) { throw "Falha no clone de $repo" }
+  }
+  if (!(Test-Path -LiteralPath "$dir\.git")) { throw "Conferir $dir" }
+  $origin = git -C $dir remote get-url origin
+  if ($LASTEXITCODE -or $origin -notin @($url, $url.Replace('.git',''), "git@github.com:Leandroctr/$repo.git")) { throw "Conferir origin de $repo" }
+  git -C $dir fetch origin
+  if ($LASTEXITCODE) { throw "Falha ao consultar $repo" }
+  Write-Host $repo
+  git -C $dir status --short --branch
+  git -C $dir worktree list
+  git -C $dir rev-parse HEAD origin/main
+  git -C $dir rev-list --left-right --count HEAD...origin/main
+}
+Set-Location C:\Projetos\app-big-admin-premium
+gh pr list --state all --head docs/v24-handoff-20261214
+gh pr view 40 -R Leandroctr/pwa-install-landings --json state,isDraft,headRefOid,baseRefName
+git show origin/main:AGENTS.md
+git show origin/main:lib/push-dispatch-policy.server.ts
+gh run list --branch main --limit 3
+```
 
-- Branch `feat/v24-admin-premium`. A referência `recovery/v24-sprint02` preserva `fbfc683bc148dcf85e95613cab2743b523b78947`. A sincronização local integrou `origin/main` em `f949bb9557732428d39dc8db737b3721159fd983` em commit separado do redesign.
-- A sincronização trouxe o cabeçalho `Cache-Control: no-store` em `app/api/settings/route.ts` e `cross-spawn` 7.1.2 em `package-lock.json`. O redesign reutiliza as guardas, a API de push, as consultas por tenant e os indicadores existentes.
-- Foram reexecutados 177 testes locais, lint, typecheck e build. Os relatórios locais de acessibilidade e a varredura Gitleaks estão resumidos em `docs/ADMIN_PREMIUM.md`. A auditoria npm de produção retornou zero alertas. A auditoria completa registrou um alerta baixo em `minimatch` transitivo de desenvolvimento, com o lockfile oficial preservado.
-- Pendências operacionais: `test:auth:real`, `test:push-subscriptions:real` e homologação autenticada.
-- Etapas futuras: indicadores agregados OneSignal, Google Analytics 4, Google Ads condicionado à elegibilidade, busca, seletor de marcas e visualização da trilha de auditoria.
-- A exclusão do Supabase Analytics staging permanece condicionada a autorização específica. O coletor próprio continua suspenso.
+- Contagens à esquerda/direita são commits exclusivos de HEAD e de origin/main. Conferir divergências, arquivos locais, PR e aprovação antes de sincronizar ou trabalhar. Para rever o documento antes do merge, usar `git show origin/docs/v24-handoff-20261214:HANDOFF_V24.md`. Ler os documentos indicados em [AGENTS.md](AGENTS.md) na ordem prescrita.
+- Leitura do GitHub dispensa Node, banco e segredos. Para desenvolvimento usar Node **22.22.3** e npm conforme [CI](.github/workflows/ci.yml), `npm.cmd ci --no-audit --no-fund` no projeto correto e os scripts de package.json. Consultar a CI para fixtures sintéticas e ordem de validação. Não executar testes reais, scripts de concorrência ou migrations na retomada.
+- Para conferir a infraestrutura, usar navegador autorizado ou Vercel CLI (`npm.cmd install --global vercel@69.1.0` se necessária, `vercel.cmd login`, `vercel.cmd whoami`, `vercel.cmd inspect https://pwa.app-bigpix.com --scope moline`). Verificar conta, equipe, alias, SHA, READY, metadata das variáveis e proteção Preview. Não baixar valores. Reautorizar acesso ao PWA-WL, OneSignal e Admin com MFA pelos canais oficiais apenas conforme necessidade. Se usar Codex, autenticar novamente o cliente e os conectores autorizados. O iPhone de Leandro só é necessário para nova homologação física autorizada.
 
-## Conclusão da homologação — Sprint 04.2
+## Publicações BigPix e retorno
 
-- `test:auth:real` passou 33/33 sem skips. O caso de payload inválido retornou HTTP 400 com configuração sintética do OneSignal. O HTTP 503 anterior vinha da ausência de configuração no ensaio. O transporte externo foi bloqueado no processo de teste.
-- `test:push-subscriptions:real` passou 13/13 sem skips na Sprint 04.1 sobre o mesmo baseline do staging. A Sprint 04.2 preservou esse resultado e não alterou código ou schema.
-- A homologação usou os tenants sintéticos do `pwa-analytics-staging`. A migration `20261208144339_admin_premium_sprint04_isolated_baseline`, o procedimento de limpeza e as evidências estão em `docs/ADMIN_PREMIUM.md`.
-- A rodada no Chrome confirmou ativação, dashboard e identidade dos dois tenants, indicadores do banco sintético, indisponibilidade sob falha controlada, persistência dos temas e confirmação de push com transporte bloqueado.
-- O `vercel.json` desabilita o deploy automático exclusivamente para `feat/v24-admin-premium`. A leitura local da regra confirma que `main` e demais branches ficam fora do bloqueio. A confirmação efetiva na Vercel depende do primeiro push autorizado.
-- A liberação definitiva da V2.3 continua como condição para publicação. O coletor próprio permanece suspenso.
+Cada linha registra o resultado da integração. A linha anterior identifica o ponto técnico imediatamente precedente nesta sequência. Conferir alias, compatibilidade do schema, política de envio e variáveis incorporadas ao build antes de qualquer retorno autorizado. Evitar restaurar versões sem bloqueio. Nenhum rollback automático.
 
-## Indicadores OneSignal — Sprint 06.1
+| Etapa e PR | HEAD integrado | Main | Deployment | CI main aprovada |
+| --- | --- | --- | --- | --- |
+| Sprint 08 [#20](https://github.com/Leandroctr/app-big/pull/20) | `cc99e65cb23be239e2ee1d66aa355e3e28bfe8be` | `9d8ff635ef2ed10b20f404f30e36c26d543cec50` | `dpl_8RYZ4SeSCkD5VcbXCgye3P4Yhoju` | [48124043046](https://github.com/Leandroctr/app-big/actions/runs/48124043046) |
+| A3.2 [#21](https://github.com/Leandroctr/app-big/pull/21) | `e5f88529eb69a424a6d459769fd95960dbf23d9f` | `6a925f9300602eb420b778d5b094109954f4ffa4` | `dpl_34RSt5qxsp4ncm8M2EkErBa2MJxD` | [49305574755](https://github.com/Leandroctr/app-big/actions/runs/49305574755) |
+| A3.4 [#24](https://github.com/Leandroctr/app-big/pull/24) | `3b7ceeec35d19464394ecfafd784dd6f26db98f8` | `68e5c463d00f92945ab9c5ad8225a32077a3174a` | `dpl_5GLVutmZgDx4kRjb1Vctpx3ty7Pk` | [49310732666](https://github.com/Leandroctr/app-big/actions/runs/49310732666) |
+| A4.3–4 [#25](https://github.com/Leandroctr/app-big/pull/25) | `94a6b8416fc52276696c2f2f6fca439bd6546cef` | `c8f19fa726e7eba4c77609f361ffdc63033df8c9` | `dpl_9r73pbdciXjcWz4ixk3xMWWVPcoK` | [49316060227](https://github.com/Leandroctr/app-big/actions/runs/49316060227) |
+| A4.7 [#26](https://github.com/Leandroctr/app-big/pull/26) | `499161058086ff0df91f5925b609be7aa97061d1` | `4e89ecc2100b9940ff853789489700d074b74e45` | `dpl_9qFXdZQ2hu7iiQUvBAVtt265EDqJ` | [49323986224](https://github.com/Leandroctr/app-big/actions/runs/49323986224) |
+| A4.10 [#27](https://github.com/Leandroctr/app-big/pull/27) | `045088375ce12ac544be475d39863a0a1e2cd1ed` | `51067bf4275ab368e6a9f77b919e975b5a05bca7` | `dpl_8mxH4LUTzyT41mpd5NPCvAG1qMAZ` | [49334863061](https://github.com/Leandroctr/app-big/actions/runs/49334863061) |
+| A5.2 redeploy | sem novo commit | `51067bf4275ab368e6a9f77b919e975b5a05bca7` | `dpl_xTwdm31RXGxpEw2ViWR7JwdqtwYn` | [49334863061](https://github.com/Leandroctr/app-big/actions/runs/49334863061) |
+| A5.4.4 [#28](https://github.com/Leandroctr/app-big/pull/28) | `feabd6258542c84791bf9c9ed4433bc4a52da233` | `571795c7816827e662a703f2febc28115d0dc038` | `dpl_6G6KBhdgzrnCbBza42oTdM44owxw` | [49362667606](https://github.com/Leandroctr/app-big/actions/runs/49362667606) |
 
-A implementação está consolidada localmente. O App ID público dos settings do BigPix coincidiu com o identificador Web Push anunciado pelo deploy. Na A4.6, a definição aprovada para Inscrições Push ativas abrange todas as plataformas Push da marca. Estoque ativo, entregas, cliques, CTR e janela efetiva aguardam validação agregada no deployment definitivo, em homologação controlada e autorizada.
+O [handoff anterior imutável](https://github.com/Leandroctr/app-big/blob/571795c7816827e662a703f2febc28115d0dc038/HANDOFF_V24.md) conserva o histórico das Sprints 02–08, capturas, CI, staging antigo e referências anteriores ao PR #20. Suas instruções de ambiente e pendências superadas são históricas. Ver [Admin Premium](docs/ADMIN_PREMIUM.md), [auditoria](docs/AUDIT_REPORT.md) e [isolamento](docs/TENANT_DOMAIN_AUDIT.md). A homologação anterior de autenticação passou 33/33 e a de inscrições 13/13 em tenants sintéticos no antigo staging, com baseline `20261208144339_admin_premium_sprint04_isolated_baseline`. Não replicar esse ambiente. A certificação CETEC histórica tem corte de 17/09 e seis PWAs originais. Não extrapolar à V2.4. Confirmar com Leandro a revisão de credenciais históricas e a janela de 16/12 antes de qualquer rotação.
 
-A chave existente permanece no runtime de Production da Vercel. A App API Key documentada pelo OneSignal também autoriza operações de escrita no app, por isso o ensaio não recebeu uma chave temporária. Mantenha `ONESIGNAL_ADMIN_METRICS_ENABLED` desabilitado até a confirmação da fonte. O histórico e os resultados das 183 verificações locais estão descritos em `docs/ADMIN_PREMIUM.md`.
+## A3 a A5.3 | Admin, métricas e aparelho
 
-## Leitura agregada GA4 — Sprint 08
+- A3.0–2 conferiram o ambiente e publicaram expiração de sessão MFA e observabilidade sanitizada. A3.3–4 restauraram a frase por marca em /instalar, com contraste responsivo e fallback. BigPix usa “Seu bingo, a qualquer hora, em qualquer lugar.” sem dependência de execução da landing.
+- A4.1–5 identificaram HTTP 200 no endpoint app e rejeição local `response_push_platforms_not_web_only`. O PR #25 acrescentou classificação sanitizada. A4.6–7 adotaram **Inscrições Push ativas** via `app.messageable_players` agregado de Push da marca, incluindo Web e móvel. Mantidos App ID, tenant, origens HTTPS, canal habilitado, plataformas válidas, inteiro seguro, vínculos de campanha e falha sem zero artificial. Não inferir usuários, instalações, adesão VIP ou taxa sem denominador. Leandro confirmou 84 no Admin e no OneSignal em 14/12. Quantidade dinâmica.
+- A4.8 investigou 403 de 23/11 e 09/12. Causa histórica indeterminada, sem recorrência nos ensaios individuais atuais. A4.9 eliminou o último inscrito como fallback, restringiu destinos explícitos a test/all e separou seleção, aceite do provedor e entregas. Exigir ID válido na resposta, idempotência por operação, logs sanitizados e nenhum retry automático.
+- Claude avaliou `a25cadb20416611c19eb326f8e8ca3526cc2a316` com publicação aprovada, teste condicionado e coletivo vetado. A4.9.1 corrigiu risco de duplicidade com bloqueio server-side, Origin HTTPS confiável e duração de 60 s para timeout OneSignal de 30 s e persistência. Auditoria independente aprovou o checkpoint corrigido do #27. A4.10 publicou preservando MFA, autorização e isolamento.
+- A5.2 configurou um único aparelho autorizado por projeto em Production e republicou o mesmo SHA. O servidor resolve a inscrição configurada, válida, única, com tenant, App ID e permissão granted. O navegador não escolhe o destinatário. A5.3 e A5.3.2 confirmaram no iPhone/Safari com app fechado o despertar, exibição na tela bloqueada, toque e abertura. Testes 04 e 06 chegaram cada um a 1 entrega, 1 clique e CTR de 100% após atualização posterior. Sem intervenção em worker, CSP ou cliques.
+- Configuração Vercel observada por nome e escopo. `NEXT_PUBLIC_ONESIGNAL_APP_ID` identifica o app, `ONESIGNAL_ADMIN_METRICS_ENABLED` controla a leitura. `ONESIGNAL_REST_API_KEY`, `ONESIGNAL_TEST_SUBSCRIPTION_ID` e `PUSH_CONFIRMATION_SECRET` são Sensitive de servidor em Production. Não exportar, imprimir ou copiar. Manter a origem pública PWA separada de https://app-bigpix.com/ e da landing.
 
-O Analytics do Admin Premium passou a consultar a Data API exclusivamente no servidor, após a guarda de tenant. A configuração vincula a identidade Viewer ao ID numérico de propriedade, stream Web e host da landing. O piloto local usa respostas sintéticas. A ativação real depende da criação autorizada da propriedade e do stream BigPix, da identidade restrita à propriedade e da confirmação dos eventos consentidos. A taxa de intenção usa o evento-chave oficial apenas quando houver cobertura comprovada.
+## A5.4 | Reserva, auditoria e comprovação
 
-As variáveis, as métricas e os limites da integração estão em `docs/ADMIN_PREMIUM.md`.
+1. **A5.4.1–2.** Após auditoria independente, descartados índice parcial e constraint global em `push_campaigns`. Estrutura preservada. A tabela dedicada `public.push_dispatch_locks` usa PK `onesignal_app_id`, versão bigint, proprietário UUID e atualização timestamptz. Tenants com mesmo App ID disputam uma reserva. A seleção e autorização continuam por tenant. O teste individual segue independente. Cinco pares antigos/novos da mesma marca compartilham App IDs fora do BigPix. Preservar registros.
+2. **A5.4.3.** Claude aprovou a arquitetura em `b1fb6962de969172f8615e269014f56bec264943` e exigiu duas correções. Corrigidos dois terminadores SQL no [ensaio](scripts/test-push-dispatch-db.mjs), verificação de reversão por conflito de PK, limpeza por execução e recuperação. Todos os rollbacks saíram de migrations. [Migration incremental](supabase/migrations/20261214180000_push_dispatch_locks.sql) **já aplicada no PWA-WL**. RLS, privilégios restritos, sem acesso anon/authenticated e RPCs SECURITY INVOKER `push_dispatch_state`, `reserve_push_dispatch`, `release_push_dispatch`. Não usar db push, schema.sql ou reaplicar. [Reversão independente](supabase/rollbacks/20261214180000_push_dispatch_locks.rollback.sql) exige avaliação e autorização separadas.
+3. **Ensaio real A5.4.3.** No banco existente, escopos sintéticos exclusivos, sem OneSignal. 20 sessões concorrentes, 1 reserva e 19 conflitos. Confirmados isolamento entre apps, disputa entre tenants do mesmo app, versão antiga rejeitada, proprietário incorreto recusado, versão mantida após liberação, reversão integral por colisão de PK e zero resíduo final.
+4. **A5.4.4.** Segredo exclusivo gerado com 32 bytes aleatórios em 64 caracteres hexadecimais antes do merge, sem exposição. Esta informação atualiza a previsão inicial de formato e configuração do [plano](docs/PUSH_COLLECTIVE_PROPOSAL.md). Publicação automática do #28, chave presente e bloqueio preservado.
+5. **A5.4.5.** GET 200 em /, /instalar, /admin/login, /manifest.webmanifest e /onesignal/OneSignalSDKWorker.js. /admin e /admin/mfa anônimos retornaram 307 ao login. Conferidos cabeçalhos, manifest, worker e frase. No PWA-WL, 17 tenants, um único settings com App ID BigPix, zero campanha desse App ID em outro tenant, 21 campanhas BigPix, zero coletiva em created e zero trava ocupada. Estado retornado 0 pode representar linha inexistente. Revalidar antes de qualquer liberação.
+6. **Auditoria de encerramento.** Após o merge do PR #28, Claude aprovou de forma independente o HEAD corrigido `feabd6258542c84791bf9c9ed4433bc4a52da233`.
 
-## Estado oficial da V2.4 após o revert de 09/12/2026
+### Garantias e limites
 
-**Desenvolvimento funcional concluído. Admin do piloto BigPix publicado com agregados indisponíveis.** O arquiteto emitiu parecer independente e o responsável aprovou os HEADs `cc99e65cb23be239e2ee1d66aa355e3e28bfe8be` e `ef055e48b6a78e808e5d48b4a70615943ca32312`. A configuração, a homologação comercial e a análise dos agregados OneSignal e GA4 foram delegadas. A publicação controlada preserva a separação entre disponibilidade técnica, lançamento comercial e certificação CETEC.
+- [Política](lib/push-dispatch-policy.server.ts) retorna false. A [rota](app/api/push/send/route.ts) recusa coletivo válido com 409 antes da assinatura e reserva. Evidência por código, sem POST na A5.4.5. O [formulário](components/admin-push-form.tsx) também bloqueia o botão. Preparar a confirmação pela interface atual já exigiria POST.
+- [checkDispatch](lib/push-dispatch.server.ts) usa HMAC-SHA256 por cinco minutos sobre administrador, tenant, App ID, versão, validade, UUID, título, mensagem, URL resolvida e IDs elegíveis ordenados. Refaz seleção e verifica em tempo constante. Estimativa requer seleção completa, teto 10.000, recusar truncamento. Na A5.4.5 passaram **15/15** em memória com fonte do SHA publicado, relógio, RPC, chave e dados sintéticos. Preparação, verificação, reordenação, mudança de UUID, título, mensagem, URL, tenant, App ID, ator, audiência, adulteração, versão, ocupação e expiração. **Uso da chave real ainda não comprovado no runtime.**
+- Reserva compara versão e ausência de proprietário, incrementa e cria campanha na mesma transação. Confirmação antiga ou disputa retorna 409. Operação legítima posterior exige nova confirmação. Resultado definitivo persistido permite liberação apenas pelo proprietário e App ID correspondentes. Em timeout, 5xx, comunicação incerta ou falha de persistência, interromper, preservar trava, conferir execução encerrada e evidência do provedor. Seguir o [roteiro de reconciliação](docs/PUSH_COLLECTIVE_PROPOSAL.md), registrar justificativa e exigir autorização. Nunca liberar por tempo ou repetir silenciosamente. A expiração da prova não solta a reserva.
+- **35 deployments históricos** READY de Production anteriores à A4.10 no corte. A versão [4e89ecc](https://github.com/Leandroctr/app-big/blob/4e89ecc2100b9940ff853789489700d074b74e45/app/api/push/send/route.ts) gravava diretamente e chamava OneSignal sem reserva. O /admin do deployment dpl_9qFXdZQ2hu7iiQUvBAVtt265EDqJ redirecionou 302 para SSO Vercel. Amostra única, sem prova de inatividade ou abuso. Não excluir deployments. PWA-WL sem Edge Functions, pg_cron ou triggers adicionais nas tabelas examinadas. postgres/service_role, escritores externos, scripts e painel do provedor podem contornar o protocolo. Inventariar acessos, aliases históricos, integrações e automações antes da liberação.
 
-| Escopo | Branch e revisão funcional | Evidência |
-| --- | --- | --- |
-| Admin Premium | `feat/v24-admin-premium` · `ec254402d535c30687c45bf641e17dee4e689d1b` | [PR #20](https://github.com/Leandroctr/app-big/pull/20) · [CI](https://github.com/Leandroctr/app-big/actions/runs/48120280878) |
-| Landings | `07cf94e` | [PR #40 (rascunho)](https://github.com/Leandroctr/pwa-install-landings/pull/40) |
+### Homologação seguinte sob autorização
 
-O congelamento V2.3 foi registrado na [Base oficial](https://github.com/Leandroctr/pwa-white-label-base/tree/white-label-v2.3.0) e nas [Landings](https://github.com/Leandroctr/pwa-install-landings/tree/white-label-v2.3.0). O aceite temporário das credenciais históricas exige manter a contenção, reavaliar o risco em 10/12/2026 e confirmar a janela reservada de 16/12/2026. A rotação exige autorização específica. O registro histórico CETEC tem corte de 17/09/2026 e cobre os seis PWAs originais.
+1. Leandro entra com MFA, confere Dashboard e Notificações → Nova campanha. Confirmar identidade, indicador, histórico, teste autorizado visível e “Enviar para todos” desabilitado com “Envio coletivo bloqueado até a homologação e liberação autorizada.” Não clicar em teste, forçar diálogo ou enviar POST. Registrar resultado sanitizado.
+2. Propor para aprovação um autodiagnóstico administrativo server-side com MFA, tenant e no-store. Usar a mesma função e chave real, estado somente leitura, conteúdo fixo e audiência sintética não despachável. Validar prova original e adulterações internamente. Retornar apenas indicadores, sem token, entrada arbitrária, reserva, escrita ou transporte.
+3. Em mudança aprovada separadamente, exercitar o diálogo e cancelamento com barreira obrigatória anterior à reserva e ao provedor. Verificar expiração, troca de audiência e confirmação repetida. Revalidar escritores, isolamento, campanhas e travas. Auditoria e decisão de Leandro para qualquer desbloqueio. Primeiro envio real exige outra autorização.
 
-| Origem publicada | SHA na main | Deployment ativo | CI integrada |
+## Landings, GA4 e coletor
+
+- [Landings](https://github.com/Leandroctr/pwa-install-landings) main `0e2f3527a54c9d2ae9d72aee7cc828a35cf82885` após [#42](https://github.com/Leandroctr/pwa-install-landings/pull/42) corrigir cinco destinos. Os 12 projetos Vercel associados indicam esse SHA. [BigPix](https://apkbig.online/) em moline/pwa-install-landings-bigpix, `dpl_324swLaNjEy5M8M13Y32Yi6X7XwH`. Referência histórica anterior de landing `dpl_H61xwjT7YrV3daAusDmz5ebmo19t`, revalidar antes de considerar retorno.
+- [#39](https://github.com/Leandroctr/pwa-install-landings/pull/39) integrou a implementação GA4 `ef055e48b6a78e808e5d48b4a70615943ca32312` em `278353fa64f21cf486c9314fa3176ce833172771`. [#41](https://github.com/Leandroctr/pwa-install-landings/pull/41) reverteu com `b67b47a` em `229b9f8`. [#40 Draft](https://github.com/Leandroctr/pwa-install-landings/pull/40) na branch `feat/v24-ga4-landings` HEAD `07cf94ee71da4f3a4c3bc7db949591ca875a831f` preserva a árvore anterior. **O diff de três pontos atual só inclui docs/WHITE_LABEL_OPERATIONS.md. Integrar isoladamente o PR #40 não restaura a implementação do GA4.** Quando autorizado, revisar a diferença do merge #39 contra seu primeiro pai, reaplicar apenas a funcionalidade revisada sobre main vigente preservando #42 e testar os 12 destinos. Não substituir a árvore atual pela antiga.
+- Claude avaliou por simulação a reversão do commit `b67b47a74f0ccc6589801a141ef45ebcaf9dff67` como alternativa de recuperação futura do GA4. Antes de qualquer execução dessa reversão, conferir novamente a `main` vigente das landings, simular novamente a reversão sobre essa base, revisar o diff resultante, comprovar a preservação integral das correções do PR #42 e validar os 12 destinos. A execução exige auditoria independente e autorização de Leandro. Nenhuma reversão foi executada na A5.4.6.1.
+- GA4 permanece inativo. Admin tem leitura agregada server-side. Pendentes autorização, consentimento na landing, propriedade e stream Web por marca, host e fuso correspondentes, identidade Viewer restrita, configuração `GA4_ADMIN_*` segundo [manual](docs/ADMIN_PREMIUM.md), validação dos eventos consentidos e cobertura de `install_click` antes de calcular taxas. Google Ads depende de elegibilidade. Não ativar no PWA ou importar segredos. Não criar banner nesta etapa.
+- [Coletor próprio](https://github.com/Leandroctr/pwa-analytics) suspenso no SHA `abaa7a693b74a8a3e3cc0ca209cdcbae2c243eaf`. O registro anterior indica Vercel pwa-analytics-staging pausada e Supabase homônimo existente. Não reutilizar, apagar ou retomar sem autorização. O roteiro local antigo de recuperação do coletor não está versionado. Se houver retomada desse projeto suspenso, reconstruir e auditar o roteiro com base no repositório e inventário autorizado, sem copiar arquivos privados.
+
+## Inventário de portabilidade de 14/12
+
+- [Base oficial](https://github.com/Leandroctr/pwa-white-label-base) main `7e7ac34b059e68929e2bb669167344015122c661`, sem clone local identificado em C:\Projetos. Congelamento anterior `white-label-v2.3.0` na base e landings. Nenhuma replicação V2.4 executada.
+- Antes do checkpoint, checkout principal limpo em `fix/v24-push-dispatch-locks` no HEAD do #28, árvore igual à main remota. Main local `9d8ff63` atrasada 22 commits. A referência local recovery/v24-sprint02 aponta a `fbfc683bc148dcf85e95613cab2743b523b78947`, ancestral de origin/main. Todas as branches locais válidas dos clones conferidos têm seus commits no GitHub. Não depender dos nomes locais.
+- Em pwa-analytics-research, app-big de pesquisa em `6608e6b` atrasado 36 commits. Clone pwa-install-landings com HEAD inválido, apenas .git e commit recuperável já em main remota. Não usar. Clone verificado em #40 sincronizado, main local `8c73e86` atrasada 26 commits. Worktree temporária de smoke limpa no merge #39, já no histórico remoto. pwa-analytics main sincronizada. Não apagar ou resetar clones.
+- Sem alterações rastreadas ou arquivos não rastreados pendentes nos checkouts válidos verificados. Capturas, .preview-tools, scripts locais de fixtures e navegador, arquivos de sessão, .local, .tools, caches e dependências ignoradas ficam na máquina de origem. Não são necessários para retomar a V2.4. Os registros históricos privados não constituem backup portátil. Não copiar cookies, perfis ou configurações privadas. Usar os scripts versionados e as evidências resumidas aqui.
+- Inventário GitHub e alvos Production Vercel em leitura. Prefixos abaixo coincidem entre main e alvo por repositório. É uma fotografia de versões, sem atestar paridade funcional, tráfego ou homologação V2.4 das demais marcas.
+
+| Projeto | SHA | Projeto | SHA |
 | --- | --- | --- | --- |
-| [Admin BigPix](https://pwa.app-bigpix.com/admin) | `9d8ff635ef2ed10b20f404f30e36c26d543cec50` | `dpl_8RYZ4SeSCkD5VcbXCgye3P4Yhoju` | [CI](https://github.com/Leandroctr/app-big/actions/runs/48124043046) |
+| app-big | 571795c | app-megabingo7 | 7d48844 |
+| app-obapremios | 4f318e8 | app-premiosaovivo | 35fe337 |
+| app-pixkeno | 472a8b0 | app-superkeno | 7da4ef6 |
+| app-porto | 10a7683 | app-bingoimperial | f5f2570 |
+| app-bolada | f301f70 | app-fanaticos | 78de053 |
+| app-bingonacional | d8eb378 | app-milhardanet | dec5712 |
+| pwa-bingonacional | 07a6933 | | |
 
-Os redeploys da chave OneSignal substituíram o deployment anterior `dpl_Ey7mr64XrWKJhX9PD3ZNHvjbKKSe`.
+Outros repositórios encontrados com prefixo pwa incluem pwa-apache e pwa-bporto. Não inferir inclusão no lote apenas pelo nome. Confirmar inventário da base e associação de projetos antes de replicar.
 
-O smoke HTTP do Admin conferiu identidade BigPix, Central, settings com no-store, manifest, worker, cabeçalhos e redirecionamento anônimo de rotas administrativas para o login. Login autenticado em Production, MFA/AAL2 e teste físico do dispositivo ficam sem evidência nova neste deployment. As evidências anteriores dos dois tenants sintéticos permanecem vinculadas à homologação de staging.
-
-Em 09/12/2026, o [PR #41](https://github.com/Leandroctr/pwa-install-landings/pull/41) reverteu o merge `278353f` do [PR #39](https://github.com/Leandroctr/pwa-install-landings/pull/39) com o commit de revert `b67b47a` e o merge `229b9f8`. As 12 landings, incluindo a [landing BigPix](https://apkbig.online/), servem uma árvore idêntica à de `06a76ee2da5c780f649b2363f8bd33d0a6a633bd`. A V2.4 das landings está preservada no [PR #40](https://github.com/Leandroctr/pwa-install-landings/pull/40), em rascunho no commit `07cf94e`, aguardando o fim da correção de domínios.
-
-Deployments anteriores registrados para rollback do BigPix. Admin `dpl_FQhsenwAmDuM6yAAdUC9wWQCWHDS` e landing `dpl_H61xwjT7YrV3daAusDmz5ebmo19t`.
-
-Para retomar em outro computador, clone [app-big](https://github.com/Leandroctr/app-big) e [pwa-install-landings](https://github.com/Leandroctr/pwa-install-landings), rode `git fetch origin` e confira HEAD, base, CI e revisões nos dois PRs. Compare as origens e os deployments ativos em `moline` com o inventário da esteira e registre os IDs para rollback. Obtenha revisão independente e aprovação humana no HEAD exato antes de integrar. O piloto abrange somente o Admin BigPix em https://pwa.app-bigpix.com/admin e a landing em https://apkbig.online/. O repositório compartilhado das landings exige conferir a cobertura de publicação e regressão dos 12 aliases.
-
-O procedimento das integrações está em [ADMIN_PREMIUM.md](docs/ADMIN_PREMIUM.md) e no [manual das landings](https://github.com/Leandroctr/pwa-install-landings/blob/07cf94e/docs/WHITE_LABEL_OPERATIONS.md). Preserve a chave OneSignal em Production e mantenha as integrações desabilitadas até a ativação autorizada. O coletor próprio segue suspenso e a exclusão do Supabase Analytics staging exige autorização específica.
+**Encerramento** — aguardando avaliação de Claude e aprovação de Leandro para integração exclusivamente documental. Coletivo NO-GO. Nenhuma nova etapa operacional iniciada.
