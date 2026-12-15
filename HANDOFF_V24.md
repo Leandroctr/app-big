@@ -1,12 +1,12 @@
-# Handoff White Label V2.4 — 14/12/2026
+# Handoff White Label V2.4 — 15/12/2026
 
-## Retomada imediata | A5.4.6
+## Retomada imediata | A5.5.3
 
-**Última etapa técnica A5.4.5. BigPix é o piloto. Coletivo bloqueado. Nenhum envio autorizado.** Este checkpoint é exclusivamente documental. Aguardar aprovação de Leandro para integrar o documento. Conferir no GitHub o estado do PR da branch `docs/v24-handoff-20261214`. Se a main avançou, separar mudanças documentais de alterações executáveis e verificar o deployment novamente.
+**BigPix é o piloto. Coletivo bloqueado. Nenhum envio autorizado.** Em 15/12/2026, Leandro informou HTTP 200 no ensaio autenticado com MFA e aprovou a validação da chave HMAC real. O [registro da homologação e do inventário](docs/AUDIT_REPORT.md#a553--homologação-humana-e-retirada-do-diagnóstico-hmac) identifica o deployment testado e os acessos históricos.
 
 - [Admin](https://pwa.app-bigpix.com/admin) · [Central](https://pwa.app-bigpix.com/instalar) · [Vercel moline/app-big](https://vercel.com/moline/app-big) · Supabase **PWA-WL** compartilhado.
-- Main funcional e Production no corte `571795c7816827e662a703f2febc28115d0dc038`, deployment READY `dpl_6G6KBhdgzrnCbBza42oTdM44owxw`, domínio `pwa.app-bigpix.com`. Referência anterior `dpl_xTwdm31RXGxpEw2ViWR7JwdqtwYn`. Verificar antes de qualquer ação. Um merge documental também pode provocar build automático.
-- **Próxima ação recomendada** — Leandro confere a interface bloqueada com MFA conforme o roteiro abaixo. Codex permanece em leitura até nova autorização. Nenhum pedido anterior autoriza um novo disparo, desbloqueio, merge, rollback, configuração, migration ou publicação.
+- Main de referência e Production da homologação em `a5ed4c8e38c221eb390e26892d4b41dd14c13bb4`, deployment READY `dpl_5qxGQQV8eHSCpNwAaELxUcYskgxs`, domínio `pwa.app-bigpix.com`. Deployment anterior `dpl_445QiLRwwY4qxKnMJuo5P1w2KAQA`. Verificar as referências vigentes antes de qualquer ação.
+- A A5.5.3 prepara a retirada da rota temporária, dos seus testes específicos e das adaptações do ensaio em `checkDispatch()`. A retirada em Production depende de integração autorizada e da confirmação posterior do alias e dos acessos históricos. Nenhum pedido anterior autoriza novo disparo, desbloqueio, merge, rollback, configuração, migration ou publicação.
 - Nenhum app está em produção comercial. Production da Vercel e PWA-WL existentes servem para desenvolvimento, preparação e homologação. Usar dados controlados e operações identificáveis. Não criar staging, banco paralelo ou projeto extra. Preservar controles CETEC, tenants, dados e credenciais. Cada envio real exige autorização específica.
 
 ## Governança e replicação definitiva
@@ -32,10 +32,10 @@
 
 Usar PowerShell, Git para Windows e GitHub CLI autenticada na conta com acesso a Leandroctr. Em máquina nova, instalar Git e GitHub CLI pelos distribuidores oficiais ou `winget install --id Git.Git -e` e `winget install --id GitHub.cli -e`. Reabrir o terminal. Usar `gh auth login --hostname github.com --git-protocol https --web` e `gh auth setup-git` se necessário. Nunca importar perfis, tokens, cookies ou arquivos de ambiente da máquina anterior.
 
-O comando a seguir lê este checkpoint diretamente do GitHub mesmo antes do merge. Após integração e eventual remoção da branch, usar `main` após conferir o PR.
+O comando a seguir lê o checkpoint integrado da `main` diretamente do GitHub. Para alterações em revisão, consultar o diff do PR correspondente.
 
 ```powershell
-gh api -H "Accept: application/vnd.github.raw+json" "repos/Leandroctr/app-big/contents/HANDOFF_V24.md?ref=docs/v24-handoff-20261214"
+gh api -H "Accept: application/vnd.github.raw+json" "repos/Leandroctr/app-big/contents/HANDOFF_V24.md?ref=main"
 ```
 
 Para montar a área de trabalho, executar em PowerShell. O bloco só clona diretórios ausentes, atualiza referências remotas e compara o estado. Não troca branches ou sobrescreve trabalho local.
@@ -120,11 +120,13 @@ O [handoff anterior imutável](https://github.com/Leandroctr/app-big/blob/571795
 ### Garantias e limites
 
 - [Política](lib/push-dispatch-policy.server.ts) retorna false. A [rota](app/api/push/send/route.ts) recusa coletivo válido com 409 antes da assinatura e reserva. Evidência por código, sem POST na A5.4.5. O [formulário](components/admin-push-form.tsx) também bloqueia o botão. Preparar a confirmação pela interface atual já exigiria POST.
-- [checkDispatch](lib/push-dispatch.server.ts) usa HMAC-SHA256 por cinco minutos sobre administrador, tenant, App ID, versão, validade, UUID, título, mensagem, URL resolvida e IDs elegíveis ordenados. Refaz seleção e verifica em tempo constante. Estimativa requer seleção completa, teto 10.000, recusar truncamento. Na A5.4.5 passaram **15/15** em memória com fonte do SHA publicado, relógio, RPC, chave e dados sintéticos. Preparação, verificação, reordenação, mudança de UUID, título, mensagem, URL, tenant, App ID, ator, audiência, adulteração, versão, ocupação e expiração. **Uso da chave real ainda não comprovado no runtime.**
+- [checkDispatch](lib/push-dispatch.server.ts) usa HMAC-SHA256 por cinco minutos sobre administrador, tenant, App ID, versão, validade, UUID, título, mensagem, URL resolvida e IDs elegíveis ordenados. Refaz seleção e verifica em tempo constante. Estimativa requer seleção completa, teto 10.000, recusar truncamento. Na A5.4.5 passaram **15/15** em memória com fonte do SHA publicado, relógio, RPC, chave e dados sintéticos. Preparação, verificação, reordenação, mudança de UUID, título, mensagem, URL, tenant, App ID, ator, audiência, adulteração, versão, ocupação e expiração. A prova em runtime ficou pendente nesse corte e foi homologada por Leandro na A5.5.3.
 - Reserva compara versão e ausência de proprietário, incrementa e cria campanha na mesma transação. Confirmação antiga ou disputa retorna 409. Operação legítima posterior exige nova confirmação. Resultado definitivo persistido permite liberação apenas pelo proprietário e App ID correspondentes. Em timeout, 5xx, comunicação incerta ou falha de persistência, interromper, preservar trava, conferir execução encerrada e evidência do provedor. Seguir o [roteiro de reconciliação](docs/PUSH_COLLECTIVE_PROPOSAL.md), registrar justificativa e exigir autorização. Nunca liberar por tempo ou repetir silenciosamente. A expiração da prova não solta a reserva.
 - **35 deployments históricos** READY de Production anteriores à A4.10 no corte. A versão [4e89ecc](https://github.com/Leandroctr/app-big/blob/4e89ecc2100b9940ff853789489700d074b74e45/app/api/push/send/route.ts) gravava diretamente e chamava OneSignal sem reserva. O /admin do deployment dpl_9qFXdZQ2hu7iiQUvBAVtt265EDqJ redirecionou 302 para SSO Vercel. Amostra única, sem prova de inatividade ou abuso. Não excluir deployments. PWA-WL sem Edge Functions, pg_cron ou triggers adicionais nas tabelas examinadas. postgres/service_role, escritores externos, scripts e painel do provedor podem contornar o protocolo. Inventariar acessos, aliases históricos, integrações e automações antes da liberação.
 
-### Homologação seguinte sob autorização
+### Roteiro de homologação após A5.4.5
+
+Os itens 1 e 2 foram concluídos com a homologação visual e a validação HMAC. O item 3 depende de autorização separada.
 
 1. Leandro entra com MFA, confere Dashboard e Notificações → Nova campanha. Confirmar identidade, indicador, histórico, teste autorizado visível e “Enviar para todos” desabilitado com “Envio coletivo bloqueado até a homologação e liberação autorizada.” Não clicar em teste, forçar diálogo ou enviar POST. Registrar resultado sanitizado.
 2. Propor para aprovação um autodiagnóstico administrativo server-side com MFA, tenant e no-store. Usar a mesma função e chave real, estado somente leitura, conteúdo fixo e audiência sintética não despachável. Validar prova original e adulterações internamente. Retornar apenas indicadores, sem token, entrada arbitrária, reserva, escrita ou transporte.
@@ -158,4 +160,4 @@ O [handoff anterior imutável](https://github.com/Leandroctr/app-big/blob/571795
 
 Outros repositórios encontrados com prefixo pwa incluem pwa-apache e pwa-bporto. Não inferir inclusão no lote apenas pelo nome. Confirmar inventário da base e associação de projetos antes de replicar.
 
-**Encerramento** — aguardando avaliação de Claude e aprovação de Leandro para integração exclusivamente documental. Coletivo NO-GO. Nenhuma nova etapa operacional iniciada.
+**Encerramento da validação HMAC** — homologação humana aprovada. Retirada da rota em revisão. Coletivo NO-GO.

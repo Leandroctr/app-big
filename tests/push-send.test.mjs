@@ -46,7 +46,6 @@ const { POST, maxDuration } = await import("../app/api/push/send/route.ts");
 const { estimatePush, selectRecipients } = await import("../lib/push-recipients.server.ts");
 const { collectiveEnabled } = await import("../lib/push-dispatch-policy.server.ts");
 const { checkDispatch } = await import("../lib/push-dispatch.server.ts");
-const { POST: checkConfirmationKey } = await import("../app/api/admin/push-confirmation-check/route.ts");
 loader.deregister();
 
 function setup(t) {
@@ -518,123 +517,6 @@ test("normal confirmation reads the server clock and RPC version, and rejects cl
   assert.equal(f.owner, null);
   assert.equal(f.campaigns.size, 0);
   assert.equal(f.requests.length, 0);
-});
-
-const bigPixOrigin = "https://pwa.app-bigpix.com";
-const confirmationCheckUrl = bigPixOrigin + "/api/admin/push-confirmation-check";
-const confirmationIndicators = {
-  keyUsable: true,
-  validSignatureAccepted: true,
-  alteredSignatureRejected: true,
-  changedContentRejected: true,
-  expiredConfirmationRejected: true,
-};
-
-function setupConfirmationCheck(t) {
-  const f = setup(t);
-  const originalPublicUrl = settings.publicUrl;
-  settings.publicUrl = bigPixOrigin;
-  const fetchMock = globalThis.fetch;
-  let databaseAttempts = 0;
-  Object.defineProperty(f, "db", {
-    get() {
-      databaseAttempts++;
-      throw new Error("Confirmation check accessed the database");
-    },
-  });
-  t.after(() => {
-    settings.publicUrl = originalPublicUrl;
-    assert.equal(databaseAttempts, 0);
-    assert.equal(fetchMock.mock.callCount(), 0, "no outgoing request");
-    assert.equal(f.logs.length, 0);
-  });
-  return f;
-}
-
-function runConfirmationCheck({ url = confirmationCheckUrl, origin = bigPixOrigin, body, contentLength } = {}) {
-  const headers = new Headers();
-  if (origin !== null) headers.set("Origin", origin);
-  if (contentLength !== undefined) headers.set("Content-Length", contentLength);
-  return checkConfirmationKey(new Request(url, { method: "POST", headers, body, duplex: "half" }));
-}
-
-test("confirmation check returns only five passing indicators with a synthetic key", async t => {
-  setupConfirmationCheck(t);
-  const response = await runConfirmationCheck();
-  assert.equal(response.status, 200);
-  assert.equal(response.headers.get("cache-control"), "no-store");
-  assert.equal(response.headers.has("set-cookie"), false);
-  assert.equal(await response.text() === JSON.stringify(confirmationIndicators), true, "only the boolean indicators are returned");
-});
-
-test("confirmation check accepts an empty request stream with or without Content-Length zero", async t => {
-  setupConfirmationCheck(t);
-  for (const contentLength of [undefined, "0"]) {
-    const body = new ReadableStream({
-      start(controller) {
-        controller.close();
-      },
-    });
-    const response = await runConfirmationCheck({ body, contentLength });
-    assert.equal(response.status, 200);
-    assert.equal(await response.text() === JSON.stringify(confirmationIndicators), true, "all five indicators are positive");
-  }
-});
-
-test("confirmation check fails closed without a usable key", async t => {
-  setupConfirmationCheck(t);
-  const failed = Object.fromEntries(Object.keys(confirmationIndicators).map(key => [key, false]));
-  for (const secretValue of [undefined, "short-synthetic-key"]) {
-    if (secretValue === undefined) delete process.env.PUSH_CONFIRMATION_SECRET;
-    else process.env.PUSH_CONFIRMATION_SECRET = secretValue;
-    const response = await runConfirmationCheck();
-    assert.equal(response.status, 503);
-    assert.equal(response.headers.get("cache-control"), "no-store");
-    assert.equal(await response.text() === JSON.stringify(failed), true, "failure returns only boolean indicators");
-  }
-});
-
-test("confirmation check rejects foreign origins, domains, Preview and an unblocked collective", async t => {
-  const f = setupConfirmationCheck(t);
-  for (const request of [
-    { origin: null },
-    { origin: "https://other.invalid" },
-    { url: "https://other.invalid/api/admin/push-confirmation-check" },
-  ]) {
-    const response = await runConfirmationCheck(request);
-    assert.equal(response.status, 404);
-    assert.equal(response.headers.get("cache-control"), "no-store");
-    assert.equal(await response.text(), "");
-  }
-  process.env.VERCEL_ENV = "preview";
-  assert.equal((await runConfirmationCheck()).status, 404);
-  process.env.VERCEL_ENV = "production";
-  settings.publicUrl = "https://other.invalid";
-  assert.equal((await runConfirmationCheck()).status, 404);
-  settings.publicUrl = bigPixOrigin;
-  f.unlocked = true;
-  assert.equal((await runConfirmationCheck()).status, 404);
-});
-
-test("confirmation check requires the tenant and MFA guard and accepts no request input", async t => {
-  const f = setupConfirmationCheck(t);
-  for (const request of [
-    { body: "{}" },
-    { contentLength: "1" },
-    { contentLength: "00" },
-    { body: "{}", contentLength: "0" },
-    { body: JSON.stringify({ clock: 0, version: "1" }) },
-    { url: confirmationCheckUrl + "?clock=0&version=1" },
-  ]) {
-    const response = await runConfirmationCheck(request);
-    assert.equal(response.status, 400);
-    assert.equal(await response.text(), "");
-  }
-  f.admin = null;
-  const denied = await runConfirmationCheck();
-  assert.equal(denied.status, 401);
-  assert.equal(denied.headers.get("cache-control"), "no-store");
-  assert.equal(await denied.text(), "");
 });
 
 test("migration restricts default grants, preserves campaigns DDL and reserves atomically", () => {

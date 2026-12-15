@@ -1481,7 +1481,7 @@ O ensaio chama `checkDispatch()` com estado em memória, conteúdo fixo, um esco
 
 Para a validação efetiva, após revisão de arquitetura e autorização de publicação, confirmar o SHA e o deployment READY no alias `pwa.app-bigpix.com`. Com uma sessão BigPix recém-autenticada com MFA, fazer um POST sem corpo para essa rota, da própria origem, e registrar somente o status e os cinco indicadores. O resultado esperado é HTTP 200 com todos verdadeiros. Qualquer divergência deve interromper o ensaio. Retirar a rota do deployment ativo após a coleta por mudança autorizada e confirmar a retirada pelo alias. A publicação temporária amplia a superfície administrativa durante a janela do ensaio. A rota depende do alias canônico e fica indisponível em Preview ou com o coletivo liberado.
 
-Os testes locais usam chave sintética, estado em memória e guarda simulada. A comprovação do uso da chave configurada em Production fica pendente dessa execução na Vercel. O ensaio não homologa a reserva, a seleção de inscrições nem a entrega de notificações.
+Os testes locais usam chave sintética, estado em memória e guarda simulada. A comprovação em Production ficou pendente naquele corte e está registrada na A5.5.3. O ensaio não homologa a reserva, a seleção de inscrições nem a entrega de notificações.
 
 ### Retirada e revisão de deployments históricos
 
@@ -1489,3 +1489,23 @@ Os testes locais usam chave sintética, estado em memória e guarda simulada. A 
 2. Inventariar os deployments Preview e Production de `moline/app-big` cujos SHAs incluem a rota. Registrar ID, SHA, alvo, URL gerada, aliases e proteção efetiva de cada um. Conferir o escopo de Deployment Protection, exceções, compartilhamentos e bypasses configurados, sem consultar ou copiar valores de credenciais. Uma URL gerada pode continuar acessível após a troca do alias de Production. Ver [URLs geradas](https://vercel.com/docs/deployments/generated-urls) e [escopos de proteção](https://vercel.com/docs/deployment-protection#choose-which-urls-to-protect).
 3. Confirmar a proteção de cada acesso histórico com verificação sem sessão, sem credenciais de bypass e sem seguir redirecionamentos. Registrar se a plataforma exigiu autenticação ou se a aplicação recusou a rota naquele endereço. A rota espera 404 na aplicação fora do alias canônico ou em Preview. Um 404 no alias atualizado não substitui o inventário e a avaliação dos demais endereços.
 4. Se algum acesso ficar exposto ou a proteção for inconclusiva, registrar o deployment, o endereço e a evidência para decisão de Leandro. Alterações de proteção, remoção de aliases ou exclusão de deployments exigem autorização separada. Não reatribuir o alias canônico a um deployment que contenha a rota sem reavaliar seu acesso.
+
+## A5.5.3 — Homologação humana e retirada do diagnóstico HMAC
+
+Em 15/12/2026, Leandro executou o ensaio autenticado com MFA no BigPix real e informou **HTTP 200 e homologação aprovada da chave HMAC real**. O [PR #30](https://github.com/Leandroctr/app-big/pull/30) estava publicado na main `a5ed4c8e38c221eb390e26892d4b41dd14c13bb4`, no [deployment Production testado](https://vercel.com/moline/app-big/5qxGQQV8eHSCpNwAaELxUcYskgxs) `dpl_5qxGQQV8eHSCpNwAaELxUcYskgxs`. Nesse SHA, o ensaio responde 200 somente quando a chave é utilizável, a confirmação legítima é aceita e a assinatura adulterada, o conteúdo alterado e a confirmação expirada são rejeitados. O registro é o resultado informado por Leandro. A chave e as provas não integram a evidência. A validação não envolveu disparo, reserva ou escrita de campanha.
+
+A alteração de retirada remove o POST do diagnóstico e suas fixtures específicas. `checkDispatch()` volta à assinatura e ao relógio anteriores ao PR #30. O teste de regressão da rota normal continua verificando a origem server-side do relógio e da versão da RPC. `collectiveEnabled()` permanece `false`.
+
+### Inventário de exposição residual em 15/12/2026
+
+Consulta somente leitura do projeto `moline/app-big` desde o primeiro Preview da A5.5.1. Os três SHAs abaixo contêm a rota, conferida no Git. As verificações por POST vazio foram feitas sem sessão, sem credenciais de bypass e sem seguir redirecionamentos.
+
+| Deployment READY | SHA | Alvo e URL única | Resposta anônima |
+| --- | --- | --- | --- |
+| [`dpl_GsuFhHTsxTSvZQN2k5nAruQwuyKQ`](https://vercel.com/moline/app-big/GsuFhHTsxTSvZQN2k5nAruQwuyKQ) | `b3d3a0cc5c1a606606afc7ee7ab390b0134e8751` | Preview · `app-oqvpit6pj-moline.vercel.app` | 302 para SSO da Vercel |
+| [`dpl_7YW4TeYGF1NLP3r4dbweZScPdiYa`](https://vercel.com/moline/app-big/7YW4TeYGF1NLP3r4dbweZScPdiYa) | `c2dc4be082f2d437bfeb358a6c6d031719a0055e` | Preview · `app-5rnrb1vvj-moline.vercel.app` | 302 para SSO da Vercel |
+| [`dpl_5qxGQQV8eHSCpNwAaELxUcYskgxs`](https://vercel.com/moline/app-big/5qxGQQV8eHSCpNwAaELxUcYskgxs) | `a5ed4c8e38c221eb390e26892d4b41dd14c13bb4` | Production · `app-9xbn3g1tx-moline.vercel.app` | 302 para SSO da Vercel |
+
+Na conferência, o alias `app-big-git-feat-v24-hmac-runtime-check-moline.vercel.app` resolveu para o segundo Preview e retornou 302 para SSO. Production atendia `pwa.app-bigpix.com` com recusa 401 da aplicação ao POST anônimo. Os aliases `app-big-moline.vercel.app` e `app-big-git-main-moline.vercel.app` retornaram 302 para SSO. `app-big-eight.vercel.app` retornou 404 no POST.
+
+As respostas comprovam a barreira observada sem sessão nesses endereços. O inventário de compartilhamentos, exceções e bypasses configurados não foi confirmado. Revisar essa configuração em leitura antes de concluir a retirada operacional. Após publicação autorizada da remoção, conferir o SHA ativo e o 404 da aplicação no alias canônico. Revalidar o acesso aos três deployments históricos e manter a rota fora de futuros alvos de retorno sem autorização e revisão de acesso. Nenhum deployment foi excluído, promovido ou reconfigurado nesta etapa.
