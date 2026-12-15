@@ -13,6 +13,8 @@
 
 **Até a etapa autorizada de replicação da V2.4, nenhum push será realizado nos repositórios das outras 11 marcas.** Esta restrição temporária prevalece sobre as instruções genéricas de distribuição e sincronização individual.
 
+**Até a replicação da V2.4, não usar o envio de notificações (teste ou coletivo) nos painéis administrativos das outras 11 marcas.** Essas marcas ainda executam a rota antiga de envio: o teste pode atingir o inscrito mais recente da base, não há trava contra duplicidade nem idempotência, e falhas de transporte são registradas como "failed" sem confirmação. O envio de notificações é permitido somente no BigPix, pelo teste individual autorizado.
+
 | Responsável | Atribuição |
 | --- | --- |
 | ChatGPT | Arquitetura e decisões técnicas |
