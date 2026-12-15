@@ -299,6 +299,16 @@ test("confirmation requires a real destination choice and a synchronous double-c
   assert.match(source, /onClick=\{acceptSend\}/);
 });
 
+test("push actions keep native Enter activation and focus cancellation after preparation", () => {
+  const source = readFileSync("components/admin-push-form.tsx", "utf8");
+  assert.match(source, /event\.key === "Enter" && event\.repeat\) event\.preventDefault\(\)/);
+  assert.match(source, /<form\b[^>]*onKeyDown=\{preventRepeatedEnter\}/);
+  assert.match(source, /<dialog\b[^>]*onKeyDown=\{preventRepeatedEnter\}/);
+  assert.match(source, /dialog\.current\?\.showModal\(\);\s*cancelButton\.current\?\.focus\(\)/);
+  assert.match(source, /<button ref=\{cancelButton\} type="button" className="subtle-link"/);
+  assert.doesNotMatch(source, /onKeyDown=\{event =>/);
+});
+
 
 test("exact HTTPS origin required independently of Host, preview and MFA guard", async t => {
   const f = setup(t);
