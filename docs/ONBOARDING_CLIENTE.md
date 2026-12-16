@@ -134,7 +134,7 @@ Checklist:
 - configurar envs no Vercel;
 - validar Service Worker;
 - ativar notificação no navegador;
-- enviar push teste.
+- na V2.4, suspender testes de push nas outras 11 marcas até a replicação autorizada. Teste real no BigPix exige MFA e autorização específica de Leandro.
 
 > Desde 2026-07-01, a ativação no navegador acontece via banner "Clube VIP" no topo do
 > app (não mais via prompt automático ao carregar). O banner só aparece se

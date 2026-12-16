@@ -46,9 +46,9 @@ Nenhuma alteração estrutural pode ser feita sem aprovação.
 
 ## Sincronização entre PWAs
 
-**Este repositório alimenta múltiplos projetos PWA em produção simultaneamente.**
+O BigPix é o piloto homologado da V2.4. A [governança da replicação](HANDOFF_V24.md) cobre o piloto e outras 11 marcas. Até a replicação autorizada, ficam suspensos os pushes de Git e os envios de notificações nas outras 11 marcas.
 
-PWAs ativos:
+Seis PWAs originais do corte CETEC de setembro de 2026:
 
 | Cliente | Domínio | Vercel | GitHub |
 |---|---|---|---|
@@ -59,7 +59,7 @@ PWAs ativos:
 | Pix Keno | `pwa.app-pixkeno.com` | `moline/app-pixkeno` | `Leandroctr/app-pixkeno` |
 | SuperKeno | `pwa.app-superkeno.com` | `moline/app-superkeno` | `Leandroctr/app-superkeno` |
 
-### Distinção entre commit local e versão aprovada
+### Distribuição após autorização do lote
 
 - Commits locais, experimentais ou em desenvolvimento **não precisam** ser implantados imediatamente em todos os PWAs.
 - Toda **versão aprovada para produção** deve ser implantada em todos os PWAs ativos sem exceção.
@@ -89,7 +89,7 @@ As únicas diferenças aceitas entre projetos são configuradas via variáveis d
 
 ### Verificação obrigatória antes de considerar uma versão concluída
 
-1. Listar todos os PWAs ativos (tabela acima).
+1. Confirmar o inventário integral com Leandro conforme o handoff.
 2. Confirmar o commit/build implantado em cada um.
 3. Confirmar que nenhum PWA ficou desatualizado.
 4. Se algum PWA não puder ser atualizado no momento, registrar a pendência explicitamente antes de encerrar a sessão.
@@ -117,7 +117,7 @@ Criar endpoint de diagnóstico/versionamento (`/api/admin/version` ou similar) p
 3. Atualizar a documentação correspondente.
 4. Mostrar `git status --short`.
 5. Esperar aprovação antes de commit.
-6. Após o commit, verificar quais PWAs ainda não têm o commit e fazer push para todos.
+6. Aguardar autorização específica para publicação e para a replicação em lote.
 
 ---
 
@@ -134,19 +134,19 @@ Toda alteração técnica relevante deve atualizar a documentação corresponden
 | Roadmap           | `docs/ROADMAP.md`              |
 | Novos PWAs        | `AGENTS.md` + `CLAUDE.md` (tabela de PWAs ativos) |
 
-Uma implementação não é considerada concluída enquanto a documentação não estiver atualizada e todos os PWAs não estiverem no mesmo commit.
+Uma etapa documental encerra com revisão do diff e aprovação. A replicação definitiva exige paridade funcional verificada por projeto conforme o handoff.
 
 ---
 
 ## Arquitetura atual
 
-O projeto opera em **multi-tenant por domínio** — settings identificados por `tenant_domain`, em um banco Supabase **compartilhado pelos 6 PWAs ativos** (tabela acima).
+O projeto opera em **multi-tenant por domínio** — settings identificados por `tenant_domain`, em um banco Supabase **compartilhado entre tenants, incluindo os seis PWAs originais** (tabela acima).
 
 > **Antes:** White label por deploy individual — settings identificados por `singleton_key` (coluna legada, mantida no banco sem uso no código).
 
 > **Agora:** confirmado em 2026-07-02, por leitura direta do banco compartilhado, que a migration `supabase/migrations/002_add_tenant_domain_to_app_settings.sql` já foi executada: a coluna `tenant_domain` existe e as 4 linhas de `app_settings` (Big Pix, MegaBingo7, Oba Prêmios, Prêmios ao Vivo) já têm valores distintos e corretos. O índice único em `tenant_domain` foi confirmado formalmente via SQL Editor em 2026-07-02 — nome real `app_settings_tenant_domain_idx` (diferente do `app_settings_tenant_domain_key` previsto no arquivo da migration, mas funcionalmente equivalente: `UNIQUE INDEX ... USING btree (tenant_domain)`), necessário para o `upsert` do painel admin funcionar — ver `docs/TENANT_DOMAIN_AUDIT.md`.
 >
-> **Baseline versionado (2026-09-01):** `supabase/schema.sql` foi alinhado como baseline completo e tenant-neutral — inclui `tenant_domain`, tabelas administrativas, isolamento por tenant, `push_campaigns`, rate limiter/RPCs, RLS, grants/revokes e o bucket `app-assets`, sem seed tenant-specific. Não há mais drift do arquivo a corrigir. Aplicar esse baseline em um projeto Supabase novo e descartável continua sendo validação futura — ver `docs/AUDIT_REPORT.md`, seções 16 e 18.
+> **Baseline versionado (2026-09-01):** `supabase/schema.sql` foi alinhado como baseline completo e tenant-neutral — inclui `tenant_domain`, tabelas administrativas, isolamento por tenant, `push_campaigns`, rate limiter/RPCs, RLS, grants/revokes e o bucket `app-assets`, sem seed tenant-specific. Não há mais drift do arquivo a corrigir. A validação em projeto descartável constava do plano de setembro — ver `docs/AUDIT_REPORT.md`, seções 16 e 18.
 
 Antes de qualquer desenvolvimento, ler: `docs/TENANT_DOMAIN_AUDIT.md`.
 
@@ -158,7 +158,7 @@ O histórico do lote está em `docs/AUDIT_REPORT.md`, seção 18. Para decisões
 
 Separe avaliação interna, homologação operacional e certificação externa. A avaliação interna registra o estado observado, enquanto a certificação CETEC depende da declaração formal do auditor. A adenda de 18/09/2026, conforme comunicada pelo responsável, documenta o encerramento histórico de 23/23 apontamentos e R-1 no corte de 17/09/2026 para os seis PWAs originais. Mantenha R-2 a R-15 como referências do auditor e INT-01 a INT-14 como observações internas.
 
-Permanecem fora do código, como validações futuras/externas — não são pendências CETEC:
+Classificações históricas de setembro, anteriores à diretriz de ambiente da V2.4. Estes itens não são pendências CETEC:
 
 - **DEFERRED:** aplicar `supabase/schema.sql` em um projeto Supabase novo e descartável (staging);
 - **DEFERRED:** validação operacional em navegador/staging;

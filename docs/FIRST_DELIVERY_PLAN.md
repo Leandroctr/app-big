@@ -636,7 +636,7 @@ O primeiro lote estará concluído quando todos os critérios abaixo forem verif
 
 ### Push
 
-- [ ] Push de teste enviado pelo painel admin chega no dispositivo
+- [ ] No plano original, confirmar recebimento do teste no dispositivo. Na V2.4, consultar a homologação BigPix e as restrições para cada novo envio no [handoff](../HANDOFF_V24.md).
 - [ ] Logs no Vercel mostram status HTTP da resposta OneSignal
 - [ ] Campanha registrada no banco com `status: sent` ou `status: failed` corretamente
 - [ ] Nenhuma campanha fica com status `created` quando OneSignal retorna erro

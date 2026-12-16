@@ -1,6 +1,8 @@
 # A5.4.2 — Proteção de envio coletivo por aplicativo
 
-Decisão de 14/12/2026 após auditoria independente. Substitui a proposta A4.9.1 de índice e constraint em `push_campaigns`. A estrutura dessa tabela permanece intacta. A migration, a homologação no banco e a ativação são ações distintas. A A5.4.3 autoriza apenas a migration revisada e a homologação sintética após CI verde e Preview protegido. O coletivo continua bloqueado.
+A5 encerrada. O BigPix homologou o envio coletivo real na A5.9.3. Somente o painel canônico do BigPix em Production, com MFA e autorização específica de Leandro para cada disparo, pode ser usado para teste individual ou coletivo. Preview segue bloqueado e as outras 11 marcas aguardam a replicação. Consulte o [checkpoint e o procedimento operacional](../HANDOFF_V24.md).
+
+Decisão de 14/12/2026 após auditoria independente. Substitui a proposta A4.9.1 de índice e constraint em `push_campaigns`. A estrutura dessa tabela permanece intacta. A migration, a homologação no banco e a ativação são ações distintas. A A5.4.3 autoriza apenas a migration revisada e a homologação sintética após CI verde e Preview protegido. Na A5.4.3, o coletivo continuava bloqueado.
 
 ## Escopo e controles
 

@@ -123,7 +123,7 @@ Checklist:
 - confirmar REST API Key no Vercel;
 - confirmar service worker path;
 - confirmar subscription real;
-- enviar push de teste;
+- na V2.4, teste real somente pelo painel canônico BigPix com MFA e autorização específica de Leandro para o disparo;
 - validar inscrição nova;
 - validar inscrição antiga;
 - validar logs.

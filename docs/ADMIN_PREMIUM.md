@@ -1,12 +1,14 @@
 # Admin Premium funcional — Caminho B
 
+A5 encerrada. O BigPix homologou o envio coletivo real na A5.9.3. Somente o painel canônico do BigPix em Production, com MFA e autorização específica de Leandro para cada disparo, pode ser usado para teste individual ou coletivo. Preview segue bloqueado e as outras 11 marcas aguardam a replicação. Consulte o [checkpoint e o procedimento operacional](../HANDOFF_V24.md).
+
 O App Router em /admin usa o layout da prévia aprovada e mantém os guards existentes. Notificações e Clube VIP são seções do mesmo entry point protegido; as páginas de configurações e de administradores mantêm seus guards. A recuperação mantém a emissão de links com o administrador responsável e usa a redefinição existente.
 
 A identidade administrativa é obtida de getAppSettings(), com vínculo ao tenant configurado, imagens oficiais vinculadas ao app-assets ou ativos locais BigPix aprovados. Erro no ativo preserva o nome da marca. A confirmação de envio usa o nome e o logo, com estimativa de registros elegíveis, e chama a mesma API de envio após confirmação.
 
 As contagens usam created_at e datas de America/Sao_Paulo. Sincronizações recentes usam last_seen_at e contam registros sincronizados nas últimas 24 horas. O histórico mostra até dez campanhas. Falha de consulta é apresentada como indisponível. Inscrições Web Push ativas e adesão ao Clube VIP dependem de fontes que ficam fora desta sprint.
 
-Para avaliação local, configure somente um Supabase de homologação autorizado. Sem credenciais, a identidade BigPix local pode ser conferida com NEXT_PUBLIC_PUBLIC_URL=https://pwa.app-bigpix.com e NEXT_PUBLIC_APP_NAME=BigPix, e o fluxo protegido direciona ao login. A prévia estática aprovada permanece em scripts/admin-premium.
+Na V2.4, os testes de integração autorizados usam o PWA-WL existente, conforme AGENTS.md. Sem credenciais, a identidade BigPix local pode ser conferida com NEXT_PUBLIC_PUBLIC_URL=https://pwa.app-bigpix.com e NEXT_PUBLIC_APP_NAME=BigPix, e o fluxo protegido direciona ao login. A prévia estática aprovada permanece em scripts/admin-premium.
 
 ## Encerramento — 04/12/2026
 
@@ -172,10 +174,10 @@ O teste exige um único aparelho autorizado por projeto, configurado apenas no s
 
 O histórico usa `created` para operações a confirmar, `sent` para aceite e `failed` para recusa. Registros históricos anteriores à A4.9 podem ter sido marcados como enviados com base apenas em HTTP 2xx. Verifique o relatório individual antes de concluir que houve entrega. A rota exige sessão, MFA, permissão no tenant e registro prévio da auditoria administrativa. Ver o [procedimento de homologação e replicação](PUSH_NOTIFICATION_PLAN.md#v24-a49--envio-controlado).
 
-## A4.9.1 — Restrição operacional vigente
+## A4.9.1 — Restrição histórica
 
-O painel mantém apenas o teste individual autorizado. Enviar para todos permanece desabilitado e a API recusa campanhas coletivas mesmo com nova confirmação. O histórico em `created` pode indicar preparação em andamento ou resultado incerto. Verifique auditoria e provedor antes de concluir ou repetir qualquer operação. Consultar a [proposta de reserva coletiva](PUSH_COLLECTIVE_PROPOSAL.md).
+Na A4.9.1, o painel permitia apenas o teste individual autorizado. Enviar para todos estava desabilitado e a API recusava campanhas coletivas mesmo com nova confirmação. O histórico em `created` pode indicar preparação em andamento ou resultado incerto. Verifique auditoria e provedor antes de concluir ou repetir qualquer operação. Consultar a [proposta de reserva coletiva](PUSH_COLLECTIVE_PROPOSAL.md).
 
-## A5.4.2 — Confirmação coletiva
+## A5.4.2 — Histórico da confirmação coletiva
 
-Permanece o bloqueio preventivo. A interface preparada para ativação futura mostra conteúdo, destino e estimativa na confirmação. A prova expira em cinco minutos. Alteração da seleção ou versão exige nova revisão. Uma reserva pendente nunca expira automaticamente. Consultar [procedimento e reconciliação](PUSH_COLLECTIVE_PROPOSAL.md).
+Na A5.4.2 vigorava o bloqueio preventivo. A interface preparada para ativação futura mostra conteúdo, destino e estimativa na confirmação. A prova expira em cinco minutos. Alteração da seleção ou versão exige nova revisão. Uma reserva pendente nunca expira automaticamente. Consultar [procedimento e reconciliação](PUSH_COLLECTIVE_PROPOSAL.md).
