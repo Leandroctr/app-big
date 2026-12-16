@@ -1,5 +1,7 @@
 # White-label PWA
 
+Na V2.4, use o PWA-WL existente. Os passos de criação de infraestrutura e aplicação inicial do schema descrevem o provisionamento original. Para o piloto e as demais marcas, consulte as [regras de ambiente](AGENTS.md) e o [checkpoint operacional](HANDOFF_V24.md).
+
 Base Next.js mobile-first para gerar PWAs reutilizaveis para diferentes marcas,
 sites e plataformas.
 
@@ -261,19 +263,9 @@ A chave `ONESIGNAL_REST_API_KEY` nunca e usada no client. O front-end inicializa
 o SDK, solicita permissao e envia o identificador para `/api/push/subscribe`.
 O envio real passa por `/api/push/send`.
 
-## Como testar push
+## Como testar push na V2.4
 
-1. Preencha `.env.local` com Supabase e OneSignal.
-2. Rode `npm run dev`.
-3. Abra o PWA e, se necessario, expanda a opcao discreta de notificacoes.
-4. Confirme no Supabase se uma linha entrou em `push_subscriptions`.
-5. Acesse `/admin/login`.
-6. Entre com uma conta Supabase Auth ativa e autorizada para o tenant.
-7. Em `/admin`, envie um teste ou envie para todos.
-8. Confira o registro em `push_campaigns`.
-
-Em desenvolvimento local, push web pode depender de suporte do navegador,
-HTTPS ou regras do proprio OneSignal para localhost.
+O teste individual exige autorização de Leandro para o disparo, MFA no painel canônico BigPix em Production e o aparelho cadastrado no servidor. Confira a estimativa de um destinatário antes de confirmar. Preview fica bloqueado. Nas outras 11 marcas, suspenda testes e campanhas até a replicação autorizada. A homologação coletiva da A5.9.3 está registrada no [handoff](HANDOFF_V24.md).
 
 ## Checklist de deploy
 

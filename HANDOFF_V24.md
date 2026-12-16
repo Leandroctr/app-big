@@ -1,11 +1,12 @@
-# Handoff White Label V2.4 — 15/12/2026
+# Handoff White Label V2.4 — 16/12/2026
 
-## Retomada imediata | A5.9.3
+## Retomada imediata | A6.0.1
 
-**Homologação coletiva do BigPix encerrada.** O envio coletivo está habilitado apenas em Production do BigPix. Cada novo envio real exige autorização específica de Leandro. A replicação da V2.4 segue pendente. Ver [resultado da homologação](#a593--encerramento-da-homologação-coletiva-do-bigpix) e [procedimento de ativação e desativação](#a591--preparação-da-liberação-coletiva).
+**A5 encerrada. BigPix homologado, inclusive em envio coletivo real.** O envio coletivo está habilitado apenas em Production do BigPix. Cada novo envio real exige autorização específica de Leandro. A replicação da V2.4 segue pendente. Ver [resultado da homologação](#a593--encerramento-da-homologação-coletiva-do-bigpix) e [procedimento de ativação e desativação](#a591--preparação-da-liberação-coletiva).
 
 - [Admin](https://pwa.app-bigpix.com/admin) · [Central](https://pwa.app-bigpix.com/instalar) · [Vercel moline/app-big](https://vercel.com/moline/app-big) · Supabase **PWA-WL** compartilhado.
-- Main de referência `623568e7d52430d480e90d2268ba69b74b3bd317`, [deployment ativo `dpl_9cvx2sQc6bqRFd8zUYUuuP4dUG9f`](https://vercel.com/moline/app-big/9cvx2sQc6bqRFd8zUYUuuP4dUG9f) em estado `READY` no alias `pwa.app-bigpix.com`, reconfirmado na A5.9.3. A rota temporária foi retirada na A5.5.4 pelo [PR #31](https://github.com/Leandroctr/app-big/pull/31). Verificar novamente as referências antes de qualquer ação autorizada.
+- Checkpoint Git da A6.0.1 em 16/12/2026: `app-big/main` em `df9cbdc5787e4030fba4905eaeb68677116128c6` e `pwa-white-label-base/main` em `7e7ac34b059e68929e2bb669167344015122c661`. A base V2.4 aguarda validação e congelamento autorizados.
+- No corte da A5.9.3, main de homologação `623568e7d52430d480e90d2268ba69b74b3bd317`, [deployment ativo `dpl_9cvx2sQc6bqRFd8zUYUuuP4dUG9f`](https://vercel.com/moline/app-big/9cvx2sQc6bqRFd8zUYUuuP4dUG9f) em estado `READY` no alias `pwa.app-bigpix.com`, reconfirmado na A5.9.3. A rota temporária foi retirada na A5.5.4 pelo [PR #31](https://github.com/Leandroctr/app-big/pull/31). Verificar novamente as referências antes de qualquer ação autorizada.
 - Em 15/12/2026, Leandro informou HTTP 200 no ensaio com MFA e aprovou a chave HMAC real. A homologação ocorreu na main `a5ed4c8e38c221eb390e26892d4b41dd14c13bb4`, no deployment `dpl_5qxGQQV8eHSCpNwAaELxUcYskgxs`. O deployment anterior ao ensaio era `dpl_445QiLRwwY4qxKnMJuo5P1w2KAQA`. [Registro da homologação e dos acessos históricos](docs/AUDIT_REPORT.md#a553--homologação-humana-e-retirada-do-diagnóstico-hmac)
 - Nenhum app está em produção comercial. Production da Vercel e PWA-WL existentes servem para desenvolvimento, preparação e homologação. Usar dados controlados e operações identificáveis. Não criar staging, banco paralelo ou projeto extra. Preservar controles CETEC, tenants, dados e credenciais. Cada envio real exige autorização específica.
 
@@ -22,7 +23,9 @@
 | Claude | Auditoria independente por etapa sobre o HEAD e escopo exatos |
 | Leandro | Aprovação final, homologação humana e autorização operacional |
 
-1. Concluir integralmente a homologação BigPix antes de congelar o SHA de referência. O piloto ainda tem pendências. Validar aplicação à base oficial sob autorização própria.
+### Sequência a partir da A6.0
+
+1. Na A6.0.1, reconciliar os documentos com o encerramento da A5 e submeter o diff do checkpoint à auditoria independente de Claude e à aprovação de Leandro. Depois, sob autorização própria, validar a aplicação das mudanças homologadas à base neutra, auditar a candidata e obter aprovação antes de congelar o SHA V2.4 de referência.
 2. Inventariar todas as marcas, repositórios, domínios atuais e antigos, projetos, App IDs, integrações, schema compartilhado, escritores e referências de retorno. Confirmar a lista com Leandro antes do lote.
 3. A partir da base oficial, replicar em lote as mesmas mudanças funcionais com uma única automação determinística, versionada e repetível. Preservar por configuração domínio, destino, identidade, frase, assets, tenant, segredos e integrações de cada marca. Nunca copiar credenciais, aparelho de teste ou chave HMAC entre marcas. **Proibidas implementações improvisadas por marca.**
 4. Executar a mesma matriz de testes em todos os projetos, incluindo CETEC, MFA, isolamento, instalação, métricas, assinatura e bloqueios sem disparos. Comparar automaticamente árvores e hashes funcionais com a referência, admitindo apenas diferenças de configuração aprovadas. Conferir aliases e SHAs efetivos. Relatar divergências e pendências por projeto em relatório único. Interromper diante de desvio, corrigir a automação comum e repetir a validação.
@@ -124,9 +127,9 @@ O [handoff anterior imutável](https://github.com/Leandroctr/app-big/blob/571795
 - Reserva compara versão e ausência de proprietário, incrementa e cria campanha na mesma transação. Confirmação antiga ou disputa retorna 409. Operação legítima posterior exige nova confirmação. Resultado definitivo persistido permite liberação apenas pelo proprietário e App ID correspondentes. Em timeout, 5xx, comunicação incerta ou falha de persistência, interromper, preservar trava, conferir execução encerrada e evidência do provedor. Seguir o [roteiro de reconciliação](docs/PUSH_COLLECTIVE_PROPOSAL.md), registrar justificativa e exigir autorização. Nunca liberar por tempo ou repetir silenciosamente. A expiração da prova não solta a reserva.
 - **35 deployments históricos** READY de Production anteriores à A4.10 no corte. A versão [4e89ecc](https://github.com/Leandroctr/app-big/blob/4e89ecc2100b9940ff853789489700d074b74e45/app/api/push/send/route.ts) gravava diretamente e chamava OneSignal sem reserva. O /admin do deployment dpl_9qFXdZQ2hu7iiQUvBAVtt265EDqJ redirecionou 302 para SSO Vercel. Amostra única, sem prova de inatividade ou abuso. Não excluir deployments. PWA-WL sem Edge Functions, pg_cron ou triggers adicionais nas tabelas examinadas. postgres/service_role, escritores externos, scripts e painel do provedor podem contornar o protocolo. Inventariar acessos, aliases históricos, integrações e automações antes da liberação.
 
-### Roteiro de homologação após A5.4.5
+### Roteiro histórico de homologação após A5.4.5
 
-Os itens 1 e 2 foram concluídos com a homologação visual e a validação HMAC. O exercício local do item 3 está registrado na A5.7. A liberação coletiva depende de autorização separada.
+Os itens 1 e 2 foram concluídos com a homologação visual e a validação HMAC. O exercício local do item 3 está registrado na A5.7. A ativação autorizada ocorreu na A5.9.2 e a homologação real na A5.9.3.
 
 1. Leandro entra com MFA, confere Dashboard e Notificações → Nova campanha. Confirmar identidade, indicador, histórico, teste autorizado visível e “Enviar para todos” desabilitado com “Envio coletivo bloqueado até a homologação e liberação autorizada.” Não clicar em teste, forçar diálogo ou enviar POST. Registrar resultado sanitizado.
 2. Propor para aprovação um autodiagnóstico administrativo server-side com MFA, tenant e no-store. Usar a mesma função e chave real, estado somente leitura, conteúdo fixo e audiência sintética não despachável. Validar prova original e adulterações internamente. Retornar apenas indicadores, sem token, entrada arbitrária, reserva, escrita ou transporte.
@@ -208,4 +211,4 @@ O painel e a rota de envio consultam a mesma política server-side. Apenas `PUSH
 
 Outros repositórios encontrados com prefixo pwa incluem pwa-apache e pwa-bporto. Não inferir inclusão no lote apenas pelo nome. Confirmar inventário da base e associação de projetos antes de replicar.
 
-**Encerramento da validação HMAC** — homologação humana aprovada na A5.5.3. Retirada integrada na A5.5.4 pelo PR #31, com HTTP 404 no domínio oficial. Coletivo bloqueado.
+**Encerramento da validação HMAC** — homologação humana aprovada na A5.5.3. Retirada integrada na A5.5.4 pelo PR #31, com HTTP 404 no domínio oficial. O coletivo estava bloqueado na A5.5.4. A ativação e o envio homologado constam das seções A5.9.2 e A5.9.3.

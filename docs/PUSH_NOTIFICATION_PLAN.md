@@ -1,5 +1,7 @@
 # PUSH_NOTIFICATION_PLAN.md
 
+A5 encerrada. O BigPix homologou o envio coletivo real na A5.9.3. Somente o painel canônico do BigPix em Production, com MFA e autorização específica de Leandro para cada disparo, pode ser usado para teste individual ou coletivo. Preview segue bloqueado e as outras 11 marcas aguardam a replicação. Consulte o [checkpoint e o procedimento operacional](../HANDOFF_V24.md).
+
 # Plano e histórico de diagnóstico — Push Notification (OneSignal)
 
 **Projeto:** app-big-pwa
@@ -118,16 +120,16 @@ O navegador cria um UUID v4 por diálogo. O servidor exige `operationId` e `targ
 
 O prazo de envio é 30 segundos. [Create notification](https://documentation.onesignal.com/reference/push-notification) só é considerada aceita com HTTP 2xx, JSON válido e UUID v4 de mensagem. Alertas ou erros junto a um ID válido geram aceite com ressalvas e auditoria parcial. ID vazio indica ausência de destinatários correspondentes. Recusas HTTP 4xx exceto 408 ficam em `failed`. Timeout, falha de transporte, HTTP 408/5xx ou sucesso HTTP sem resposta confiável ficam em `created` para conferência. Falha de gravação após o despacho também exige reconciliação. Não existe transação distribuída com o provedor. A linha reservada pode permanecer em aberto mesmo se a mensagem tiver sido aceita. Não excluir essa linha para reenviar.
 
-O schema existente é suficiente. Para futura replicação White Label, aplicar o mesmo código por projeto aprovado, configurar separadamente o aparelho de cada marca e repetir a homologação individual. O envio não depende da flag de leitura de métricas. A publicação do código por si só não configura um aparelho de teste.
+No corte A4.9, o schema bastava para idempotência por UUID. A A5 acrescentou a reserva versionada por App ID. Para futura replicação White Label, aplicar o mesmo código por projeto aprovado, configurar separadamente o aparelho de cada marca e repetir a homologação individual. O envio não depende da flag de leitura de métricas. A publicação do código por si só não configura um aparelho de teste.
 
-## A4.9.1 — Regra vigente para o BigPix
+## A4.9.1 — Regra histórica para o BigPix
 
-A suficiência do schema da A4.9 limita-se à idempotência por UUID. A API retorna 409 para toda confirmação coletiva válida e autorizada antes da seleção, mesmo sem campanha anterior. O bloqueio independe de processo, relógio ou sessão. A [proposta de reserva por tenant e App ID](PUSH_COLLECTIVE_PROPOSAL.md) requer aprovação separada. A estimativa geral seria O(n) em transferência e memória para validar e deduplicar toda a página, além do custo da contagem exata. Fica suspensa enquanto houver bloqueio. Permanecem os limites de página e teto descritos acima.
+A suficiência do schema da A4.9 limita-se à idempotência por UUID. Na A4.9.1, a API retornava 409 para toda confirmação coletiva válida e autorizada antes da seleção, mesmo sem campanha anterior. O bloqueio independe de processo, relógio ou sessão. A [proposta de reserva por tenant e App ID](PUSH_COLLECTIVE_PROPOSAL.md) requer aprovação separada. A estimativa geral seria O(n) em transferência e memória para validar e deduplicar toda a página, além do custo da contagem exata. Fica suspensa enquanto houver bloqueio. Permanecem os limites de página e teto descritos acima.
 
 Após autenticação, MFA e validação do corpo, exigir `VERCEL_ENV=production` e Origin idêntico à origem HTTPS de `NEXT_PUBLIC_PUBLIC_URL`. O tenant derivado dessa configuração é conferido com settings e banco antes da seleção. Preview, ambiente ausente e Origin ausente ou nulo ficam bloqueados.
 
 O projeto Pro com Fluid Compute tem padrão de 300 s. A [duração da rota](https://vercel.com/docs/functions/configuring-functions/duration) é limitada a 60 s. A preparação inclui autenticação, consultas, auditoria e reserva. Se atingir 15 s, não iniciar chamada externa. O prazo de 30 s do OneSignal deixa margem nominal de 15 s para persistência e auditoria. As operações de banco podem exceder essa margem. Uma interrupção pode deixar a linha em `created`, tanto durante processamento quanto após resultado incerto. Verificar o término da execução e reconciliar com o provedor antes de liberar uma pendência. O tempo decorrido não comprova falha.
 
-## A5.4.2 — Decisão vigente
+## A5.4.2 — Decisão daquele corte
 
-A [trava por App ID](PUSH_COLLECTIVE_PROPOSAL.md) substitui o índice parcial da proposta anterior. A reserva incrementa a versão e insere a campanha na mesma transação. A interface só solicita preparação quando houver liberação futura no servidor. O coletivo permanece em HTTP 409. O teste individual homologado não usa a trava ou a chave de confirmação coletiva.
+A [trava por App ID](PUSH_COLLECTIVE_PROPOSAL.md) substitui o índice parcial da proposta anterior. A reserva incrementa a versão e insere a campanha na mesma transação. A interface só solicita preparação quando houver liberação futura no servidor. Naquele corte, o coletivo retornava HTTP 409. O teste individual homologado não usa a trava ou a chave de confirmação coletiva.

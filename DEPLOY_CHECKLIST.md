@@ -1,5 +1,7 @@
 # Deploy checklist
 
+Na V2.4, use o PWA-WL existente. Os passos de criação de infraestrutura e aplicação inicial do schema descrevem o provisionamento original. Para o piloto e as demais marcas, consulte as [regras de ambiente](AGENTS.md) e o [checkpoint operacional](HANDOFF_V24.md).
+
 ## Supabase
 
 1. Criar um projeto Supabase para o site/PWA.
@@ -64,9 +66,9 @@ ONESIGNAL_REST_API_KEY=
 5. Confirmar novo registro em `push_subscriptions`.
 6. Acessar `/admin/login`.
 7. Entrar com uma conta Supabase Auth autorizada para o tenant.
-8. Enviar um push de teste.
+8. Na V2.4, qualquer disparo exige autorização específica de Leandro e MFA no painel canônico BigPix. Suspender os passos de envio nas outras 11 marcas até a replicação autorizada. Para teste aprovado, conferir o aparelho autorizado.
 9. Confirmar recebimento da notificacao.
-10. Enviar push para todos.
+10. Enviar para todos somente se Leandro autorizou especificamente essa campanha no BigPix.
 11. Confirmar campanha registrada em `push_campaigns`.
 
 ## Criterios antes de divulgar
