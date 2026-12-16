@@ -158,7 +158,7 @@ O histórico do lote está em `docs/AUDIT_REPORT.md`, seção 18. Para decisões
 
 Separe avaliação interna, homologação operacional e certificação externa. A avaliação interna registra o estado observado, enquanto a certificação CETEC depende da declaração formal do auditor. A adenda de 18/09/2026, conforme comunicada pelo responsável, documenta o encerramento histórico de 23/23 apontamentos e R-1 no corte de 17/09/2026 para os seis PWAs originais. Mantenha R-2 a R-15 como referências do auditor e INT-01 a INT-14 como observações internas.
 
-Classificações históricas de setembro, anteriores à diretriz de ambiente da V2.4:
+Classificações históricas de setembro, anteriores à diretriz de ambiente da V2.4. Estes itens não são pendências CETEC:
 
 - **DEFERRED:** aplicar `supabase/schema.sql` em um projeto Supabase novo e descartável (staging);
 - **DEFERRED:** validação operacional em navegador/staging;
