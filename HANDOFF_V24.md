@@ -1,5 +1,52 @@
 # Handoff White Label V2.4 — 16/12/2026
 
+## Encerramento V2.4 / V2.4.1 (17/12/2026)
+
+Este registro substitui as orientações de retomada anteriores. As seções seguintes preservam o histórico do projeto. Nenhuma marca está em produção comercial.
+
+### Base e publicação
+
+- `white-label-v2.4.0` — `c66f35db8d3b91d842fc4ca0c13982c43589ea75`
+- `white-label-v2.4.1` — `7577beee3ef60702375a77da75650d0e6d2455fc` (base congelada)
+
+A V2.4.1 alterou apenas a esteira. Os 53 arquivos do runtime são idênticos aos da V2.4.0. A replicação foi concluída nas 11 marcas, com as identidades visuais preservadas. O envio coletivo está habilitado somente no BigPix e desabilitado nas outras 11 marcas. Leandro é o único operador autorizado a disparar notificações.
+
+O [deployment ativo do BigPix](https://vercel.com/moline/app-big/4DmkdKBw7GzbAQ3Sz9xNeesLtSnD) em 17/12/2026 é `dpl_4DmkdKBw7GzbAQ3Sz9xNeesLtSnD` (READY), vinculado ao alias e ao SHA da primeira linha.
+
+| Marca | SHA publicado | Alias oficial |
+|---|---|---|
+| BigPix | `5da792047f6ff3ccc6cac1783b6416b5be9ff0da` | `pwa.app-bigpix.com` |
+| Bingo Porto | `961e1e362728333865f5ae4efa297f5f4f485f63` | `pwa.app-porto.com` |
+| Bolada de Prêmios | `7b50415308cbe9791983ba11d6067605ee863e6d` | `pwa.app-bolada.com` |
+| Milhar na Net | `fc9d7bf5df874b4f2ba9684f8c4935f916efa4f0` | `pwa.milhardanet.net` |
+| Bingo Imperial | `aafdaf37f36d70a4a73851f1efb439dd8620bc84` | `pwa.app-imperial.com` |
+| MegaBingo7 | `0ef744169a621010146cd97fa6269c0958a32433` | `pwa.app-megabingo7.com` |
+| Fanáticos por Bolão | `76cf9aeae634d30b807873f38e5a1d1d5fe886c9` | `pwa.app-fanaticos.com` |
+| Prêmios ao Vivo | `9e483143b6a231279f0c20f871b43c06636c7cb0` | `pwa.app-premiosaovivo.com` |
+| Oba Prêmios | `43668e83fb0f8cc4acda67be63b811c6faf174ac` | `pwa.app-obapremios.com` |
+| SuperKeno | `06af8467bf5cbea6fbb8d73a143c81bfb0352c2c` | `pwa.app-superkeno.com` |
+| Pix Keno | `40e8bff12a9a0e389011663f657886c25cd7ec77` | `pwa.app-pixkeno.com` |
+| Bingo Nacional | `dfd793e4ad2800f20932e8fee6d77ea148aa585a` | `pwa.app-bingonacional.com` |
+
+### Homologação humana e ressalvas
+
+Em 17/12/2026, Leandro aprovou 12/12 painéis administrativos e confirmou 12/12 aceites físicos, incluindo o BigPix.
+
+**R01 — encerrada.** Em 17/12/2026, os registros do Supabase e da Vercel confirmaram sessões com TOTP verificado e nível AAL2. O primeiro acesso autorizado a `/admin` (HTTP 200) ocorreu às 14:40:11 na Bolada de Prêmios e às 14:40:49 no SuperKeno (horário de Brasília).
+
+**R02 — EXCEÇÃO FORMAL**
+
+> Recusa de acesso cruzado por conta administrativa restrita: NÃO DEMONSTRADA OPERACIONALMENTE. Coberta por testes automatizados e por código de autorização por tenant idêntico ao homologado. Teste operacional obrigatório antes do que ocorrer primeiro: (a) liberação comercial; (b) criação de qualquer conta administrativa além da de Leandro.
+
+### Primeira marca no modo `new`
+
+A execução integral do modo `new` ainda não foi registrada na V2.4.1. A CI pula o teste de criação. A primeira marca nova servirá de ensaio. Antes de publicá-la, executar o teste de criação sem pular essa etapa e confirmar que duas preparações com as mesmas entradas geram o mesmo digest. A publicação só poderá ocorrer após a aprovação do teste e a confirmação do digest.
+
+### Pendências antes da liberação comercial
+
+- Executar e registrar o teste operacional da R02, respeitando o prazo mais próximo definido na exceção.
+- Remover as variáveis antigas `ADMIN_EMAIL` e `ADMIN_PASSWORD` de SuperKeno, Pix Keno e Prêmios ao Vivo, se existirem.
+
 ## Retomada imediata | A6.0.1
 
 **A5 encerrada. BigPix homologado, inclusive em envio coletivo real.** O envio coletivo está habilitado apenas em Production do BigPix. Cada novo envio real exige autorização específica de Leandro. A replicação da V2.4 segue pendente. Ver [resultado da homologação](#a593--encerramento-da-homologação-coletiva-do-bigpix) e [procedimento de ativação e desativação](#a591--preparação-da-liberação-coletiva).
